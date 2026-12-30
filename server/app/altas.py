@@ -168,7 +168,7 @@ def pedir_mas_fotos(ctx: Contexto, prenda_id: int) -> int:
 def situacion(con, prenda_id: int) -> ResultadoAlta:
     p = prendas.obtener(con, prenda_id)
     en_marcha = con.execute(
-        "SELECT 1 FROM trabajos WHERE estado IN ('pendiente', 'en_curso') AND error IS NULL AND json_extract(carga, '$.prenda_id') = ?", (prenda_id,)).fetchone()
+        "SELECT 1 FROM trabajos WHERE estado IN ('pendiente', 'en_curso') AND error IS NULL AND tipo != 'generar_plano' AND json_extract(carga, '$.prenda_id') = ?", (prenda_id,)).fetchone()
     if en_marcha:
         siguiente = "esperar"
     elif p.fotos_pendientes:

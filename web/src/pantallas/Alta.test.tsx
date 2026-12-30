@@ -82,6 +82,17 @@ test("en el borrador también se puede pegar una foto que no esté en la lista, 
   expect(pedidas.find((p) => p.metodo === "POST")!.cuerpo).not.toHaveProperty("url");
 });
 
+test("un borrador con foto tuya deja pegar otra de la web o hacerla en plano con IA", async () => {
+  const pedidas = servidor({ "GET /api/prendas/9": detalle(9, { estado: "borrador", marca: "Tommy Jeans", foto_id: 5, fotos: [{ id: 5, clase: "puesta", procedencia: "mia" }], enlace_tienda: "https://www.stylefile.de/x" }), "GET /api/prendas/9/equivalentes": [], "POST /api/prendas/9/plano": { trabajo_id: 40 }, "GET /api/trabajos": [{ id: 40, tipo: "generar_plano", estado: "en_curso", error: null }] });
+  abrir("/alta?prenda=9");
+  expect(await screen.findByRole("button", { name: "Pegar otra foto" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Abrir en Tommy Jeans" })).toHaveAttribute("href", "https://www.stylefile.de/x");
+  await userEvent.click(screen.getByRole("button", { name: "Hacer una en plano con IA" }));
+  expect(await screen.findByText(/Haciendo la foto/)).toBeVisible();
+  expect(pedidas.some((p) => p.ruta === "/api/prendas/9/plano")).toBe(true);
+  expect(screen.getByRole("button", { name: "Guardar en el armario" })).toBeEnabled();
+});
+
 test("lo que manda el marcador no se guarda hasta pulsar", async () => {
   const p = { url: "https://www.zara.com/x", jsonld: [], metas: { "og:title": "Balloon" }, texto: "4860/106", imagenes: [] };
   history.replaceState(null, "", `/alta#ficha=${codificar(p)}`);

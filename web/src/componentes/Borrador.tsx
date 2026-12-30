@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { pedir, urlFoto, type PrendaVieja } from "../api";
 import { usePrenda, useRefrescar } from "../datos";
 import { bajarFotosDeTienda, haFallado } from "../fotosTienda";
+import { CompararFotos } from "./CompararFotos";
 import { EditorPrenda } from "./EditorPrenda";
 import { FotosPorCopiar, PegarFoto } from "./PegarFoto";
 import { Aviso, Cargando, FotoPrenda, Tono } from "./piezas";
@@ -39,7 +40,7 @@ export function Borrador({ id, alGuardar }: { id: number; alGuardar: () => void 
   if (!p) return error ? <Aviso error={error} /> : <Cargando />;
   if (editando) return <EditorPrenda prenda={p} cerrar={() => setEditando(false)} />;
   const muestra = p.fotos.find((f) => f.clase === "tejido");
-  const faltaFoto = fallo || p.siguiente === "pedir_foto";
+  const quieto = fallo || p.siguiente === "pedir_foto" || p.siguiente === "completa";
   return (
     <div className="grid gap-6 lg:grid-cols-2 lg:gap-11">
       <div className="flex items-start gap-4">
@@ -59,7 +60,8 @@ export function Borrador({ id, alGuardar }: { id: number; alGuardar: () => void 
         {p.aviso && !p.foto_id && <p className="font-semibold text-duda">{p.aviso}</p>}
         {fallo && !p.foto_id && !seVe && <p className="font-semibold text-duda">{p.marca ?? "La tienda"} no me deja traer las fotos. Con una captura o una foto tuya basta.</p>}
         {fallo && <FotosPorCopiar prenda={p} />}
-        {faltaFoto && <div className="flex flex-wrap items-start gap-2.5">{p.enlace_tienda && <a className="sec" href={p.enlace_tienda} target="_blank" rel="noreferrer">Abrir en {p.marca ?? "la tienda"}</a>}<PegarFoto id={id} texto="Pegar otra foto" /><SubirFoto prendaId={id} alSubir={() => void refrescar()} /></div>}
+        {quieto && <CompararFotos prenda={p} />}
+        {quieto && <div className="flex flex-wrap items-start gap-2.5">{p.enlace_tienda && <a className="sec" href={p.enlace_tienda} target="_blank" rel="noreferrer">Abrir en {p.marca ?? "la tienda"}</a>}<PegarFoto id={id} texto="Pegar otra foto" /><SubirFoto prendaId={id} alSubir={() => void refrescar()} /></div>}
         {!!viejas?.length && <section className="linea"><h2>¿Es alguna de tu lista antigua?</h2><div className="flex flex-wrap gap-2.5">
           {viejas.map((v) => <button key={v.id} className="sec" aria-pressed={vieja === v.id} onClick={() => setVieja(v.id)}>{v.nombre}, {v.usos} {v.usos === 1 ? "uso" : "usos"}</button>)}
           <button className="sec" aria-pressed={vieja === null} onClick={() => setVieja(null)}>Ninguna</button></div></section>}

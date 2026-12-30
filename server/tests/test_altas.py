@@ -385,3 +385,11 @@ def test_el_nombre_visto_en_plano_pesa_como_su_medida(ctx):
     ultima = fotos.guardar(ctx.con, prenda_sobre_fondo("#7e6566"), "puesta", "tienda", p.id)
     altas._medir_tono(ctx, ultima, None, "malva")
     assert prendas.obtener(ctx.con, p.id).tono == "beige"
+
+
+def test_mientras_se_hace_el_plano_el_borrador_no_dice_que_busca_datos(ctx):
+    p = prendas.crear(ctx.con, {"nombre": "Cortavientos"}, "foto")
+    f = fotos.guardar(ctx.con, prenda_sobre_fondo("#c0272d"), "puesta", "mia", p.id)
+    altas.elegir_foto(ctx.con, p.id, f.id)
+    altas.pedir_plano(ctx, p.id)
+    assert altas.situacion(ctx.con, p.id).siguiente == "completa"
