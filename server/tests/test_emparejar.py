@@ -51,3 +51,12 @@ def test_para_lo_tapado_primero_las_del_mismo_tipo_mas_usadas(con):
     con.execute("UPDATE prendas SET usos_previos = 9 WHERE id IN (?, ?)", (mucha, jersey))
     tapada = Vista(tipo="camiseta", papel="arriba", tono="", visibilidad="tapada")
     assert [p.id for p in candidatas(con, tapada, None, "Madrid")] == [mucha, poca, jersey]
+
+
+def test_en_una_foto_oscura_la_del_mismo_tipo_no_se_queda_fuera(con):
+    # Foto real en el espejo: una gabardina verde claro medida casi negra, con muchos jerséis oscuros en el armario
+    for i in range(10):
+        crear(con, {"nombre": f"j{i}", "tipo": "jersey", "tono_hex": "#4a4745", "casa": "Madrid"}, "usuario", estado="activa")
+    mia = crear(con, {"nombre": "g", "tipo": "gabardina", "tono_hex": "#9a9c86", "casa": "Madrid"}, "usuario", estado="activa")
+    vista = Vista(tipo="gabardina", papel="capa", tono="caqui oscuro")
+    assert candidatas(con, vista, "#4a4740", "Madrid")[0].id == mia.id

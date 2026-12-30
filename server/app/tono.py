@@ -21,8 +21,15 @@ def _rgb(hexa: str) -> list[int]:
     return [int(hexa[i:i + 2], 16) for i in (1, 3, 5)]
 
 
-def distancia(a: str, b: str) -> float:
-    return float(np.linalg.norm(_lab(_rgb(a)) - _lab(_rgb(b))))
+def distancia(a: str, b: str, luz: float = 1) -> float:
+    """`luz` por debajo de 1 perdona que una foto esté más oscura que otra."""
+    return float(np.linalg.norm((_lab(_rgb(a)) - _lab(_rgb(b))) * (luz, 1, 1)))
+
+
+def color(hexa: str) -> tuple[float, float, float]:
+    """Luz (0-100), viveza (0 es gris) y matiz en grados."""
+    luz, a, b = (float(v) for v in _lab(_rgb(hexa))[0])
+    return luz, float(np.hypot(a, b)), float(np.degrees(np.arctan2(b, a)) % 360)
 
 
 def combinar(colores: list[str]) -> str:

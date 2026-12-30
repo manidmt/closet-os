@@ -3,14 +3,16 @@ import json
 import re
 import sqlite3
 from dataclasses import dataclass, field, fields
-from datetime import date
+from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
+from . import trabajos
 from .db import transaccion
 from .vocabulario import OPCIONES, TIPOS, TONOS, normal
 
 Origen = Literal["usuario", "tienda", "etiqueta", "foto"]
 FUERZA = {"foto": 0, "etiqueta": 1, "tienda": 2, "usuario": 3}
+CALMA = timedelta(minutes=10)  # al meter ropa se suelen meter varias: los outfits se piensan cuando se para
 ESTADOS = ("borrador", "activa", "deseada", "archivada")
 LISTAS = ("colores_secundarios", "estilos", "temporadas")
 
@@ -52,9 +54,10 @@ class Prenda:
     usos: int = 0
     ultimo_uso: str | None = None
     foto_procedencia: str | None = None  # «ia» obliga a marcarla
+    foto_outfit_id: int | None = None  # la que se usa al combinar: en plano si la hay
 
 
-_NO_EDITABLES = {"id", "estado", "origenes", "foto_id", "fotos_pendientes", "aviso", "vieja_id", "usos", "ultimo_uso", "foto_procedencia"}
+_NO_EDITABLES = {"id", "estado", "origenes", "foto_id", "fotos_pendientes", "aviso", "vieja_id", "usos", "ultimo_uso", "foto_procedencia", "foto_outfit_id"}
 EDITABLES = [f.name for f in fields(Prenda) if f.name not in _NO_EDITABLES]
 _TEXTOS = set(EDITABLES) - {*LISTAS, "precio", "formalidad"}
 _JSON = (*LISTAS, "origenes", "fotos_pendientes")
@@ -65,7 +68,9 @@ SELECT p.*, p.usos_previos + (
     WHERE op.prenda_id = p.id AND o.estado = 'puesto') AS usos,
   (SELECT MAX(o.fecha) FROM outfit_prendas op JOIN outfits o ON o.id = op.outfit_id
     WHERE op.prenda_id = p.id AND o.estado = 'puesto') AS ultimo_uso,
-  (SELECT f.procedencia FROM fotos f WHERE f.id = p.foto_id) AS foto_procedencia
+  (SELECT f.procedencia FROM fotos f WHERE f.id = p.foto_id) AS foto_procedencia,
+  COALESCE((SELECT f.id FROM fotos f WHERE f.id = p.foto_id AND f.clase = 'plano'),
+    (SELECT MAX(f.id) FROM fotos f WHERE f.prenda_id = p.id AND f.clase = 'plano'), p.foto_id) AS foto_outfit_id
 FROM prendas p
 """
 
@@ -150,7 +155,10 @@ def actualizar(con, prenda_id: int, cambios: dict, origen: Origen) -> Prenda:
 def cambiar_estado(con, prenda_id: int, estado: str) -> Prenda:
     if estado not in ESTADOS:
         raise ValueError(f"estado: opciones {', '.join(ESTADOS)}")
+    antes = obtener(con, prenda_id).estado
     con.execute("UPDATE prendas SET estado = ? WHERE id = ?", (estado, prenda_id))
+    if estado == "activa" != antes:
+        trabajos.programar(con, "sugerir_outfits", datetime.now() + CALMA)
     return obtener(con, prenda_id)
 
 

@@ -1,13 +1,13 @@
 """Rutas de la API. Solo traducen entre HTTP y los módulos de dominio."""
 from dataclasses import asdict
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Any, Iterator, Literal
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import altas, db, fotos, notion_viejo, outfits, prendas, trabajos
+from . import altas, db, fotos, notion_viejo, outfits, prendas, sugerencias, trabajos
 from .config import Ajustes
 from .db import transaccion
 from .outfits import Decision
@@ -46,6 +46,21 @@ class Casas(BaseModel):
 
 class Casa(BaseModel):
     casa: str
+
+
+class Dia(BaseModel):
+    prendas: list[int] = Field(min_length=1, max_length=12)
+    fecha: date | None = None
+
+
+class Voto(BaseModel):
+    prendas: list[int] = Field(min_length=1, max_length=12)
+    valor: Literal["gusta", "no"] | None = None
+
+
+class Tirada(BaseModel):
+    fijas: list[int] = Field(default=[], max_length=12)
+    vistos: list[list[int]] = Field(default=[], max_length=500)
 
 
 class Confirmacion(BaseModel):
@@ -145,6 +160,35 @@ def crear_rutas(ajustes: Ajustes) -> APIRouter:
     def foto(ctx: Ctx, fid: int, ancho: Literal["320", "960"] = "960"):
         ruta = fotos.miniatura(fotos.obtener(ctx.con, fid), int(ancho))
         return FileResponse(ruta, media_type="image/webp", headers={"Cache-Control": "private, max-age=31536000, immutable"})
+
+    @r.get("/fotos/{fid}/recorte")
+    def recorte(ctx: Ctx, fid: int):
+        return FileResponse(fotos.recorte(fotos.obtener(ctx.con, fid)), media_type="image/webp", headers={"Cache-Control": "private, max-age=31536000, immutable"})
+
+    @r.get("/sugerencias")
+    def ver_sugerencias(ctx: Ctx):
+        return {"outfits": sugerencias.listar(ctx.con, date.today()), **sugerencias.estado(ctx.con)}
+
+    @r.post("/sugerencias/pensar", status_code=202)
+    def pensar(ctx: Ctx):
+        return {"trabajo_id": sugerencias.programar(ctx.con, datetime.now())}
+
+    @r.put("/sugerencias/voto", status_code=204)
+    def votar(ctx: Ctx, v: Voto):
+        sugerencias.valorar(ctx.con, v.prendas, v.valor)
+        return Response(status_code=204)
+
+    @r.post("/outfits/otro")
+    def otro(ctx: Ctx, t: Tirada):
+        return sugerencias.otro(ctx.con, t.fijas, t.vistos, date.today())
+
+    @r.get("/outfits/mirar")
+    def mirar(ctx: Ctx, prenda: Annotated[list[int], Query(min_length=1, max_length=12)]):
+        return sugerencias.mirar(ctx.con, prenda)
+
+    @r.post("/dias")
+    def apuntar(ctx: Ctx, d: Dia):
+        return outfits.registrar(ctx.con, d.fecha or date.today(), d.prendas, confirmado=True)
 
     @r.post("/dias/foto")
     def foto_del_dia(ctx: Ctx, foto: UploadFile, clave: Annotated[str, Form(min_length=1, max_length=100)]):

@@ -185,3 +185,9 @@ def test_plano_sin_imagen_es_fallo(codex_falso, tmp_path):
     codex_falso.responde(None)
     with pytest.raises(FalloIA):
         codex_falso.ia.generar_plano([codex_falso.ruta], "pantalón", tmp_path / "s.png")
+
+
+def test_combinar_manda_el_armario_y_los_gustos(codex_falso):
+    codex_falso.responde({"outfits": [{"prendas": [3, 1, 2], "titulo": "Domingo", "motivo": "Va", "ocasion": "diario"}]})
+    r = codex_falso.ia.combinar(["- 1 [abajo]: vaquero"], codex_falso.ruta, [[7, 8]], [[1, 2]])
+    assert (r[0].prendas, r[0].titulo) == ([3, 1, 2], "Domingo")

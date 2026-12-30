@@ -23,6 +23,17 @@ def encolar(con, tipo: str, carga: dict, clave: str) -> int:
     return con.execute("SELECT id FROM trabajos WHERE clave = ?", (clave,)).fetchone()["id"]
 
 
+def programar(con, tipo: str, cuando: datetime) -> int:
+    """Uno solo en espera por tipo: si ya lo hay, cambia de hora."""
+    with transaccion(con):
+        espera = con.execute("SELECT id FROM trabajos WHERE tipo = ? AND estado = 'pendiente'", (tipo,)).fetchone()
+        if espera:
+            con.execute("UPDATE trabajos SET disponible = ?, intentos = 0, error = NULL WHERE id = ?", (cuando.isoformat(), espera["id"]))
+            return espera["id"]
+        return con.execute("INSERT INTO trabajos (tipo, carga, clave, disponible) VALUES (?, '{}', ? || ':' || (SELECT IFNULL(MAX(id), 0) + 1 FROM trabajos), ?)",
+                           (tipo, tipo, cuando.isoformat())).lastrowid
+
+
 def tomar(con, ahora: datetime) -> Trabajo | None:
     filas = con.execute(
         """UPDATE trabajos SET estado = 'en_curso', intentos = intentos + 1 WHERE id = (

@@ -13,14 +13,14 @@ from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-from . import altas, db, fotos, outfits, prendas
+from . import altas, db, fotos, outfits, prendas, sugerencias
 from .config import Ajustes, cargar
 from .db import transaccion
 from .trabajador import Contexto
 
 LEE = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
 ESCRIBE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
-INTERNOS = {"origenes", "foto_id", "fotos_pendientes", "vieja_id", "tono_hex", "foto_procedencia"}
+INTERNOS = {"origenes", "foto_id", "fotos_pendientes", "vieja_id", "tono_hex", "foto_procedencia", "foto_outfit_id"}
 
 
 def _resumen(p: prendas.Prenda) -> dict:
@@ -88,6 +88,20 @@ def crear_servidor(ajustes: Ajustes) -> MCPServer:
         with abierta() as con:
             o = outfits.registrar(con, fecha, prenda_ids, confirmado)
         return {"id": o.id, "fecha": o.fecha.isoformat(), "estado": o.estado}
+
+    @s.tool(annotations=LEE)
+    def outfits_sugeridos() -> dict:
+        """Outfits pensados para la ropa de la casa actual, con su motivo y si le gustan al usuario (valor)."""
+        with abierta() as con:
+            nombres = {p.id: p.nombre for p in prendas.buscar(con)}
+            return {"outfits": [{**asdict(o), "prendas": [{"id": i, "nombre": nombres.get(i)} for i in o.prendas]} for o in sugerencias.listar(con, date.today())], **sugerencias.estado(con)}
+
+    @s.tool(annotations=ESCRIBE)
+    def proponer_outfit(prenda_ids: list[int], titulo: str, motivo: str) -> dict:
+        """Añade un outfit a los sugeridos: un arriba, un abajo, un calzado y, si acaso, una capa. motivo: una frase de por qué funciona. Rechaza lo que se pelea."""
+        with abierta() as con:
+            sugerencias.proponer(con, prenda_ids, titulo, motivo)
+        return {"guardado": True}
 
     @s.tool(annotations=LEE)
     def historial(desde: date, hasta: date) -> dict:

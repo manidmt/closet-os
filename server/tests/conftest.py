@@ -5,7 +5,7 @@ import pillow_heif
 import pytest
 from PIL import Image, ImageDraw
 
-from app import altas, db, fotos, outfits  # noqa: F401 (registran HEIC y los trabajos)
+from app import altas, db, fotos, outfits, sugerencias  # noqa: F401 (registran HEIC y los trabajos)
 from app.config import Ajustes
 from app.ia.base import Analisis
 from app.trabajador import Contexto, procesar_uno
@@ -52,6 +52,7 @@ class IAFalsa:
         self.analisis = {}          # modo -> Analisis
         self.fichas = {}            # referencia -> FichaTienda
         self.veredictos = []
+        self.propuestas = []
         self.llamadas = []
         self.error = None
 
@@ -71,6 +72,10 @@ class IAFalsa:
     def generar_plano(self, fotos, descripcion, salida):
         self._apuntar("plano", descripcion, len(fotos))
         Image.new("RGB", (30, 40), "#ff00ff").save(salida)
+
+    def combinar(self, prendas, hoja, evitar, gustan):
+        self._apuntar("combinar", len(prendas), evitar, gustan)
+        return self.propuestas
 
     def buscar_ficha(self, ref, pista=None):
         self._apuntar("ficha", ref.ref, ref.color, *([pista] if pista else []))

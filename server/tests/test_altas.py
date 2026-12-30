@@ -257,7 +257,7 @@ def test_imagen_ia_no_cambia_datos_ni_la_principal(ctx, jpg):
     antes = prendas.obtener(ctx.con, p.id)
     altas.pedir_plano(ctx, p.id)
     vaciar(ctx)
-    assert prendas.obtener(ctx.con, p.id) == antes
+    assert dataclasses.replace(prendas.obtener(ctx.con, p.id), foto_outfit_id=antes.foto_outfit_id) == antes
     ia = [f for f in fotos.de_prenda(ctx.con, p.id) if f.procedencia == "ia"]
     assert len(ia) == 1
     altas.elegir_foto(ctx.con, p.id, ia[0].id)

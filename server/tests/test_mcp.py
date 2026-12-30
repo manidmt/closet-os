@@ -29,8 +29,8 @@ def test_lista_exacta_de_herramientas(usar):
     lista = asyncio.run(usar.servidor.list_tools())
     lista = getattr(lista, "tools", lista)
     lectura = {t.name for t in lista if t.annotations and t.annotations.read_only_hint}
-    assert {t.name for t in lista} == {"buscar_prendas", "ver_prenda", "crear_prenda", "editar_prenda", "registrar_outfit", "historial", "estadisticas"}
-    assert lectura == {"buscar_prendas", "ver_prenda", "historial", "estadisticas"}
+    assert {t.name for t in lista} == {"buscar_prendas", "ver_prenda", "crear_prenda", "editar_prenda", "registrar_outfit", "historial", "estadisticas", "outfits_sugeridos", "proponer_outfit"}
+    assert lectura == {"buscar_prendas", "ver_prenda", "historial", "estadisticas", "outfits_sugeridos"}
 
 
 def test_buscar_devuelve_lo_justo(usar, ctx):

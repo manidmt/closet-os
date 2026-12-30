@@ -2,6 +2,7 @@
 import hashlib
 import io
 import sqlite3
+import threading
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -13,6 +14,7 @@ import pillow_heif
 from PIL import Image, ImageDraw, ImageOps
 
 from .db import carpeta
+from .recorte import recortar_fondo
 
 pillow_heif.register_heif_opener()
 cv2.utils.logging.setLogLevel(cv2.utils.logging.LOG_LEVEL_ERROR)
@@ -22,6 +24,7 @@ Procedencia = Literal["tienda", "mia", "ia"]
 Caja = tuple[float, float, float, float]  # izquierda, arriba, derecha, abajo, en 0-100
 LADO_IA = 1536
 MARGEN = 2
+_UN_RECORTE = threading.Lock()
 _YUNET = str(Path(__file__).parent / "modelos" / "face_detection_yunet_2023mar.onnx")
 _EXTENSION = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp", "HEIF": ".heic", "GIF": ".gif", "MPO": ".jpg"}
 
@@ -137,6 +140,19 @@ def miniatura(foto: Foto, ancho: Literal[320, 960]) -> Path:
         im.save(destino, "WEBP", quality=82)
 
     return _derivada(foto, f"{ancho}.webp", hacer)
+
+
+def recorte(foto: Foto) -> Path:
+    """La prenda sin fondo, o la foto tal cual si no se puede quitar."""
+    def hacer(im: Image.Image, destino: Path) -> None:
+        sola = recortar_fondo(im)
+        if sola is None:
+            sola = im
+            sola.thumbnail((640, 640))
+        sola.save(destino, "WEBP", quality=85)
+
+    with _UN_RECORTE:  # al abrir los outfits se piden todos a la vez, y cada uno ocupa un núcleo medio segundo
+        return _derivada(foto, "recorte1.webp", hacer)
 
 
 def _caras(im: Image.Image) -> list[tuple[int, int, int, int]]:

@@ -166,3 +166,27 @@ def test_dia_de_principio_a_fin(cliente, ctx, jpg):
     assert len(cliente.get("/api/dias?desde=2026-12-01&hasta=2026-12-31").json()) == 1
     assert cliente.get(f"/api/dias/{o['id']}").json()["ocasion"] == "clase"
     assert cliente.delete(f"/api/dias/{o['id']}").status_code == 204 and cliente.get(f"/api/dias/{o['id']}").status_code == 404
+
+
+def test_outfits_por_la_api(cliente, ctx):
+    ids = [prendas.crear(ctx.con, {"nombre": t, "tipo": t, "casa": "Madrid"}, "usuario", estado="activa").id for t in ("jersey", "vaquero", "botas")]
+    assert cliente.get("/api/sugerencias").json() == {"outfits": [], "pensando": False, "aviso": None}
+    assert cliente.post("/api/outfits/otro", json={"fijas": ids[:1]}).json()["prendas"] == ids
+    assert cliente.put("/api/sugerencias/voto", json={"prendas": ids, "valor": "gusta"}).status_code == 204
+    q = "&".join(f"prenda={i}" for i in ids)
+    assert cliente.get(f"/api/outfits/mirar?{q}").json()["valor"] == "gusta"
+    assert cliente.post("/api/dias", json={"prendas": ids}).json()["estado"] == "puesto"
+    assert cliente.get(f"/api/outfits/mirar?{q}").json()["puesto"]
+    assert cliente.post("/api/sugerencias/pensar").status_code == 202 and cliente.get("/api/sugerencias").json()["pensando"]
+    assert cliente.put("/api/sugerencias/voto", json={"prendas": ids, "valor": "regular"}).status_code == 422
+
+
+def test_la_foto_para_combinar_es_la_plana(cliente, ctx):
+    from app import fotos
+    p = prendas.crear(ctx.con, {"nombre": "x", "tipo": "jersey"}, "usuario", estado="activa")
+    puesta = fotos.guardar(ctx.con, hacer_jpg(color="#111111"), "puesta", "tienda", p.id)
+    prendas.anotar(ctx.con, p.id, {"foto_id": puesta.id})
+    assert prendas.obtener(ctx.con, p.id).foto_outfit_id == puesta.id
+    plana = fotos.guardar(ctx.con, hacer_jpg(color="#222222"), "plano", "ia", p.id)
+    assert prendas.obtener(ctx.con, p.id).foto_outfit_id == plana.id and prendas.obtener(ctx.con, p.id).foto_id == puesta.id
+    assert cliente.get(f"/api/fotos/{plana.id}/recorte").headers["content-type"] == "image/webp"

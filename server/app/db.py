@@ -19,11 +19,14 @@ def conectar(ruta: Path) -> sqlite3.Connection:
         with transaccion(con):
             if not con.execute("SELECT 1 FROM casas").fetchone():
                 con.executemany("INSERT INTO casas VALUES (?, ?, ?)", [(c, i, c == "Madrid") for i, c in enumerate(CASAS)])
-        con.execute("PRAGMA user_version = 3")
+        con.execute("PRAGMA user_version = 4")
     if con.execute("PRAGMA user_version").fetchone()[0] == 1:
         _sin_reutilizar_numeros(con)
     if con.execute("PRAGMA user_version").fetchone()[0] == 2:
         _tono_por_foto(con)
+    if con.execute("PRAGMA user_version").fetchone()[0] == 3:
+        con.executescript(ESQUEMA.read_text())  # versión 4: solo añade la tabla de sugerencias
+        con.execute("PRAGMA user_version = 4")
     return con
 
 

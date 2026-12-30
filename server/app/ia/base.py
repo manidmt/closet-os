@@ -45,6 +45,14 @@ class Veredicto:
     orden: list[int]
 
 
+@dataclass
+class Propuesta:
+    prendas: list[int]
+    titulo: str
+    motivo: str
+    ocasion: str
+
+
 class FalloIA(Exception):
     pass
 
@@ -57,4 +65,5 @@ class MotorIA(Protocol):
     def analizar(self, foto: Path, modo: Modo) -> Analisis: ...
     def emparejar(self, dia: Path, vista: Vista, candidatas: list[tuple[int, Path]]) -> Veredicto: ...
     def generar_plano(self, fotos: list[Path], descripcion: str, salida: Path) -> None: ...
+    def combinar(self, prendas: list[str], hoja: Path, evitar: list[list[int]], gustan: list[list[int]]) -> list[Propuesta]: ...
     def buscar_ficha(self, ref: Referencia, pista: str | None = None) -> FichaTienda | None: ...

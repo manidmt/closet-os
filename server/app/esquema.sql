@@ -65,3 +65,10 @@ CREATE TABLE IF NOT EXISTS trabajos (
 CREATE TABLE IF NOT EXISTS prendas_viejas (
   id TEXT PRIMARY KEY, nombre TEXT NOT NULL, papel TEXT, casa TEXT, usos INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS sugerencias (
+  clave TEXT PRIMARY KEY, -- ids de las prendas, de menor a mayor: «3,16,31»
+  titulo TEXT, motivo TEXT, ocasion TEXT,
+  origen TEXT NOT NULL DEFAULT 'ia' CHECK (origen IN ('ia','mia')),
+  valor TEXT CHECK (valor IN ('gusta','no')),
+  creada TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
