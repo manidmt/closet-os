@@ -94,6 +94,9 @@ def desde_pagina(ctx: Contexto, p: PaginaCruda, forzar: bool = False) -> Resulta
 
 
 def desde_foto(ctx: Contexto, foto_id: int, modo: Literal["prenda", "etiqueta", "captura"], prenda_id: int | None = None) -> ResultadoAlta:
+    clave = f"foto:{foto_id}:{modo}"
+    if ya := ctx.con.execute("SELECT json_extract(carga, '$.prenda_id') AS pid FROM trabajos WHERE clave = ?", (clave,)).fetchone():
+        return situacion(ctx.con, ya["pid"])  # el móvil la ha enviado dos veces
     with transaccion(ctx.con):
         if prenda_id is None:
             anterior = fotos.obtener(ctx.con, foto_id).prenda_id
@@ -102,7 +105,7 @@ def desde_foto(ctx: Contexto, foto_id: int, modo: Literal["prenda", "etiqueta", 
         ctx.con.execute("UPDATE fotos SET prenda_id = ? WHERE id = ?", (prenda_id, foto_id))
         prendas.anotar(ctx.con, prenda_id, {"aviso": None, **({"fotos_pendientes": []} if modo == "captura" else {})})
         _elegir_principal(ctx.con, prenda_id)
-        trabajos.encolar(ctx.con, "analizar_foto", {"prenda_id": prenda_id, "foto_id": foto_id, "modo": modo}, f"foto:{foto_id}:{modo}")
+        trabajos.encolar(ctx.con, "analizar_foto", {"prenda_id": prenda_id, "foto_id": foto_id, "modo": modo}, clave)
     return situacion(ctx.con, prenda_id)
 
 

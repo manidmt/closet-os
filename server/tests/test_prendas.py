@@ -70,3 +70,15 @@ def test_renombrar_casa_arrastra_prendas_y_no_se_borra_si_tiene(con):
     assert prendas.obtener(con, p.id).casa == "Piso"
     with pytest.raises(ValueError, match="Piso"):
         prendas.guardar_casas(con, [("Pueblo", "Pueblo"), ("Playa", "Playa")])
+
+
+def test_cambiar_el_tono_a_mano_cambia_tambien_su_color(con):
+    p = crear(con, {"nombre": "X", "tono": "marfil", "tono_hex": "#f2e9d5"}, "tienda")
+    r = actualizar(con, p.id, {"tono": "burdeos"}, "usuario")
+    assert r.tono_hex == "#541f2b" and r.origenes["tono_hex"] == "usuario"
+
+
+@pytest.mark.parametrize("campo,valor", [("precio", "caro"), ("nombre", 3), ("fecha_compra", "ayer"), ("tono_hex", "rojo"), ("precio", True)])
+def test_tipos_de_dato(con, campo, valor):
+    with pytest.raises(ValueError, match=campo):
+        crear(con, {campo: valor}, "usuario")

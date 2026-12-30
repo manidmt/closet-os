@@ -227,3 +227,11 @@ def test_repetir_un_trabajo_no_duplica_fotos(ctx, monkeypatch):
     ctx.con.execute("UPDATE trabajos SET estado = 'pendiente', intentos = 0")
     vaciar(ctx)
     assert len(fotos.de_prenda(ctx.con, pid)) == 1
+
+
+def test_reenviar_una_foto_ya_analizada_no_crea_otra_prenda(ctx):
+    ctx.ia.analisis["prenda"] = Analisis([VISTA])
+    f = fotos.guardar(ctx.con, prenda_sobre_fondo("#43392c"), "puesta", "mia", clave="k")
+    pid = altas.desde_foto(ctx, f.id, "prenda").prenda.id
+    vaciar(ctx)
+    assert altas.desde_foto(ctx, f.id, "prenda").prenda.id == pid

@@ -1,12 +1,13 @@
 """Prendas: alta, edición respetando el origen de cada dato, y búsqueda."""
 import json
+import re
 import sqlite3
 from dataclasses import dataclass, field, fields
 from datetime import date
 from typing import Any, Literal
 
 from .db import transaccion
-from .vocabulario import OPCIONES, TIPOS, normal
+from .vocabulario import OPCIONES, TIPOS, TONOS, normal
 
 Origen = Literal["usuario", "tienda", "etiqueta", "foto"]
 FUERZA = {"foto": 0, "etiqueta": 1, "tienda": 2, "usuario": 3}
@@ -54,6 +55,7 @@ class Prenda:
 
 _NO_EDITABLES = {"id", "estado", "origenes", "foto_id", "fotos_pendientes", "aviso", "vieja_id", "usos", "ultimo_uso"}
 EDITABLES = [f.name for f in fields(Prenda) if f.name not in _NO_EDITABLES]
+_TEXTOS = set(EDITABLES) - {*LISTAS, "precio", "formalidad"}
 _JSON = (*LISTAS, "origenes", "fotos_pendientes")
 
 _SELECT = """
@@ -81,6 +83,14 @@ def _validar(con, datos: dict[str, Any]) -> None:
             continue
         if campo in LISTAS and not (isinstance(valor, list) and all(isinstance(v, str) for v in valor)):
             raise ValueError(f"{campo}: tiene que ser una lista de textos")
+        if campo in _TEXTOS and not isinstance(valor, str):
+            raise ValueError(f"{campo}: tiene que ser un texto")
+        if campo == "precio" and (isinstance(valor, bool) or not isinstance(valor, (int, float)) or valor < 0):
+            raise ValueError("precio: tiene que ser un número")
+        if campo == "tono_hex" and not re.fullmatch(r"#[0-9a-f]{6}", valor):
+            raise ValueError("tono_hex: tiene que ser como #1f2a44")
+        if campo == "fecha_compra" and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", valor):
+            raise ValueError("fecha_compra: tiene que ser como 2026-12-30")
         if campo in OPCIONES:
             malos = [v for v in (valor if isinstance(valor, list) else [valor]) if v not in OPCIONES[campo]]
             if malos:
@@ -122,6 +132,8 @@ def actualizar(con, prenda_id: int, cambios: dict, origen: Origen) -> Prenda:
         actual = obtener(con, prenda_id)
         if cambios.get("tipo") and "papel" not in cambios:
             cambios = {**cambios, "papel": TIPOS[cambios["tipo"]]}
+        if origen == "usuario" and cambios.get("tono") in TONOS and "tono_hex" not in cambios:
+            cambios = {**cambios, "tono_hex": TONOS[cambios["tono"]]}
         origenes, aplicar = dict(actual.origenes), {}
         for campo, valor in cambios.items():
             if valor in (None, [], "") and origen != "usuario":
