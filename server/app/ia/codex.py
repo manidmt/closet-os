@@ -206,7 +206,7 @@ class Codex:
             "Que el tipo de prenda sea exactamente ese: unos náuticos o unos zapatos de cordones no son mocasines. El color, parecido; el nombre que le dé la tienda da igual. "
             "Abre la ficha de cada uno y comprueba que está a la venta. url: la del producto, nunca la de un listado o una búsqueda. imagen: la URL directa y grande de una foto del producto solo, sin modelo si la hay. precio: en euros. "
             "Solo datos vistos en la página; lo que no veas, null. No inventes ni deduzcas URL. nombre: corto, en español, sin la marca. tienda: el nombre de la tienda, no su dominio. "
-            "porque: una frase corta que lo distinga de los demás (forma, suela, tejido, corte), sin publicidad."
+            "porque: una frase corta que lo distinga de los demás (forma, suela, tejido, corte), sin publicidad y sin contar lo que no has podido comprobar."
             + (f" Estos ya los he visto, busca otros: {'; '.join(evitar)}." if evitar else "")
             + (f" En estas tiendas no puedo comprobar si queda ni el precio; elige otras salvo que sea lo único bueno: {', '.join(cerradas)}." if cerradas else ""),
             PRODUCTOS, extra=("-c", 'web_search="live"'), limite=self.limite_busqueda)

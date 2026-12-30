@@ -158,6 +158,18 @@ def test_como_mucho_seis_y_antes_las_que_se_pueden_dibujar(ctx, tienda):
     assert len(r) == ideas.MAXIMO and all(i.sola for i in r)
 
 
+def test_si_todas_llevan_modelo_se_hace_una_en_plano_solo_para_los_outfits(ctx, tienda):
+    tienda(1, 50), tienda(2, 80)
+    ctx.ia.miradas = [(True, False)] * 2
+    una, otra = buscar(ctx)
+    plano = ctx.con.execute("SELECT clase, procedencia FROM fotos WHERE id = ?", (una.plano_id,)).fetchone()
+    assert tuple(plano) == ("plano", "ia") and una.foto_id != una.plano_id and not una.sola and otra.plano_id is None
+    ctx.ia.productos.clear(), tienda(3)
+    ctx.ia.miradas = None
+    assert [i.plano_id for i in buscar(ctx, otras=True)] == [None]
+    assert ctx.con.execute("SELECT COUNT(*) FROM fotos").fetchone()[0] == 1
+
+
 def test_una_miniatura_no_vale_como_foto(ctx, web, tienda):
     tienda(1)
     web.fotos["https://tienda1.com/1.jpg"] = hacer_jpg((170, 114))

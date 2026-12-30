@@ -127,7 +127,7 @@ test("lo que no tienes no gira en la ruleta ni sale en el armario", async () => 
   expect(screen.queryByText("Chino oliva")).toBeNull();
 });
 
-const idea = (id: number, d: Partial<Idea> = {}): Idea => ({ id, nombre: `Mocasín ${id}`, marca: null, tienda: `Tienda ${id}`, precio: 99, enlace: `https://tienda${id}.com/x`, imagen: null, foto_id: 50 + id, sola: true, comprobada: true, porque: "Suela de goma.", vista: "2026-12-30", ...d });
+const idea = (id: number, d: Partial<Idea> = {}): Idea => ({ id, nombre: `Mocasín ${id}`, marca: null, tienda: `Tienda ${id}`, precio: 99, enlace: `https://tienda${id}.com/x`, imagen: null, foto_id: 50 + id, plano_id: null, sola: true, comprobada: true, porque: "Suela de goma.", vista: "2026-12-30", ...d });
 const falta = (h: Hueco) => ({ huecos: [h], servido: [], epocas: ["invierno"] });
 
 test("lo que falta sale con productos de verdad: tocar uno lo pone en los outfits y se puede ir a la tienda", async () => {
@@ -143,7 +143,7 @@ test("lo que falta sale con productos de verdad: tocar uno lo pone en los outfit
   expect(screen.getByRole("link", { name: "Ver en Tienda 3" })).toHaveAttribute("href", "https://tienda3.com/x");
   await userEvent.click(lista.getByRole("button", { name: /Tienda 1/ }));
   expect(dibujado()).toEqual(["/api/fotos/52/recorte"]);   // la 1 lleva modelo: en los outfits va otra, y se dice
-  expect(screen.getByText(/Dibujado con el de Tienda 2/)).toBeVisible();
+  expect(screen.getByText(/Con el de Tienda 2: la foto del que miras lleva modelo/)).toBeVisible();
   expect(screen.getByText(/Precios vistos el 30 dic 2026/)).toBeVisible();
 });
 
@@ -172,4 +172,12 @@ test("de una idea al veredicto, y lo que no se ha podido comprobar se dice", asy
   expect(await screen.findByText(/Tienda 2 no me deja abrir la ficha/)).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "¿Me lo compro?" }));
   await waitFor(() => expect(router.state.location.search).toEqual({ prenda: 9 }));
+});
+
+test("si todas llevan modelo, en los outfits va la hecha con IA y se avisa", async () => {
+  servidor({ "GET /api/prendas": ROPA, "GET /api/compras/huecos": falta(hueco(-1, { ideas: [idea(2, { sola: false, plano_id: 77 })] })) });
+  abrir("/compras?ver=falta");
+  expect(await screen.findByText(/hecha con IA a partir de la foto/)).toBeVisible();
+  expect(document.querySelector("img.recortada.absolute")).toHaveAttribute("src", "/api/fotos/77/recorte");
+  expect(within(screen.getByRole("list", { name: /Productos/ })).getByRole("img")).toHaveAttribute("src", expect.stringContaining("/api/fotos/52"));   // en la ficha, la de verdad
 });

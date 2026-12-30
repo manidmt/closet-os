@@ -13,6 +13,8 @@ export function Ejemplos({ ejemplos, mapa, abrir }: { ejemplos: number[][]; mapa
     <li key={aTexto(ids)}>{abrir ? <Link to="/outfits" search={{ p: aTexto(ids) }} aria-label={`Abrir en la ruleta: ${ids.map((i) => mapa.get(i)?.nombre).join(", ")}`} className="block">{dibujo}</Link> : dibujo}</li>); })}</ul>;
 }
 
+/** La foto que vale para colocarla en un outfit, si la hay. */
+const paraDibujar = (i?: Idea) => (i?.sola ? i.foto_id : i?.plano_id) ?? null;
 const comoPrenda = (i: Idea) => ({ foto_id: i.foto_id, foto_procedencia: "tienda" as const, fotos_pendientes: i.imagen ? [[i.imagen, "puesta"] as [string, string]] : [], nombre: i.nombre, tipo: null });
 
 function Elegida({ i }: { i: Idea }) {
@@ -39,8 +41,8 @@ export function Propuesta({ h, mapa }: { h: Hueco; mapa: Mapa }) {
   const buscar = usePedirIdeas();
   const [tocada, setTocada] = useState<number>();
   const elegida = h.ideas.find((i) => i.id === tocada) ?? h.ideas[0];
-  const dibujable = elegida?.sola ? elegida : h.ideas.find((i) => i.sola);
-  const conFoto = useMemo<Mapa>(() => (dibujable ? new Map([...mapa, [h.prenda.id, { ...h.prenda, nombre: dibujable.nombre, foto_outfit_id: dibujable.foto_id }]]) : mapa), [mapa, h.prenda, dibujable]);
+  const dibujable = paraDibujar(elegida) ? elegida : h.ideas.find(paraDibujar);
+  const conFoto = useMemo<Mapa>(() => (dibujable ? new Map([...mapa, [h.prenda.id, { ...h.prenda, nombre: dibujable.nombre, foto_outfit_id: paraDibujar(dibujable) }]]) : mapa), [mapa, h.prenda, dibujable]);
   const buscando = h.busqueda === "buscando" || buscar.isPending;
   const pedirOtras = () => buscar.mutate({ para: [h.prenda.nombre!], otras: h.busqueda !== "sin_buscar" });
   return (
@@ -62,6 +64,8 @@ export function Propuesta({ h, mapa }: { h: Hueco; mapa: Mapa }) {
         : <p className="dato">{h.ideas.length > 0 ? `Precios vistos el ${diaCorto(h.ideas[0].vista)}. ` : h.busqueda === "nada" ? "No he encontrado ninguno que encaje. " : h.busqueda === "fallo" ? "La búsqueda ha fallado. " : ""}
           <button className="underline" onClick={pedirOtras}>{h.ideas.length ? "Buscar otros" : h.busqueda === "sin_buscar" ? "Buscar productos" : "Buscar otra vez"}</button></p>}
       <Aviso error={buscar.error} />
-      {h.ejemplos.length > 0 && (dibujable || !buscando) && <div className="flex flex-col gap-2"><h4 className="font-semibold">Con tu ropa</h4>{dibujable && dibujable !== elegida && <p className="dato">Dibujado con el de {dibujable.tienda}: la foto del que miras lleva modelo.</p>}<Ejemplos ejemplos={h.ejemplos} mapa={conFoto} /></div>}
+      {h.ejemplos.length > 0 && (dibujable || !buscando) && <div className="flex flex-col gap-2"><h4 className="font-semibold">Con tu ropa</h4>
+        {dibujable && (dibujable !== elegida ? <p className="dato">Con el de {dibujable.tienda}: la foto del que miras lleva modelo.</p> : !dibujable.sola && <p className="dato">Aquí la prenda está hecha con IA a partir de la foto de la tienda, que lleva modelo.</p>)}
+        <Ejemplos ejemplos={h.ejemplos} mapa={conFoto} /></div>}
     </li>);
 }

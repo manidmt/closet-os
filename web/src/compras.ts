@@ -18,8 +18,8 @@ export interface Veredicto {
 /** `prenda` no es de nadie: es un básico posible, con número negativo. */
 export interface Hueco { prenda: Prenda; zona: string; porque: string; cada: number | null; ejemplos: number[][]; deseadas: number[]; ideas: Idea[]; busqueda: Busqueda }
 export type Busqueda = "sin_buscar" | "buscando" | "listo" | "nada" | "fallo";
-/** Un producto de una tienda. `sola`: la foto lo enseña sin modelo y sirve para dibujar outfits. `comprobada`: se ha abierto su ficha. */
-export interface Idea { id: number; nombre: string; marca: string | null; tienda: string; precio: number | null; enlace: string | null; imagen: string | null; foto_id: number | null; sola: boolean; comprobada: boolean; porque: string; vista: string }
+/** Un producto de una tienda. `plano_id`: versión hecha con IA, solo para los outfits. `sola`: la foto lo enseña sin modelo y sirve para dibujar outfits. `comprobada`: se ha abierto su ficha. */
+export interface Idea { id: number; nombre: string; marca: string | null; tienda: string; precio: number | null; enlace: string | null; imagen: string | null; foto_id: number | null; plano_id: number | null; sola: boolean; comprobada: boolean; porque: string; vista: string }
 export interface QueFalta { huecos: Hueco[]; servido: SiFuera[]; epocas: string[] }
 export interface Pauta { nombre: string; texto: string; si: Reglas; no: Reglas; propuesta: boolean }
 export interface MiEstilo { pauta: Pauta; tienes: (Encaje & { id: number })[]; falta: Hueco[] }

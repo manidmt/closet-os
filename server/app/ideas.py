@@ -40,6 +40,7 @@ class Idea:
     enlace: str | None
     imagen: str | None   # en la tienda; solo se usa si no hay copia
     foto_id: int | None
+    plano_id: int | None  # hecha con IA, solo para los outfits
     sola: bool           # la foto enseña la prenda sin nadie: sirve para dibujar outfits
     comprobada: bool     # se ha abierto su ficha
     porque: str
@@ -131,7 +132,7 @@ def _mirar(ctx: Contexto, c: dict) -> None:
     if not buenas:
         return
     with transaccion(ctx.con):
-        viejas = [i.foto_id for i in de(ctx.con, c["para"]) if i.foto_id]
+        viejas = [f for i in de(ctx.con, c["para"]) for f in (i.foto_id, i.plano_id) if f]
         ctx.con.execute("DELETE FROM ideas WHERE para = ?", (c["para"],))
         for v in buenas:
             foto = fotos.guardar(ctx.con, v.foto, "plano" if v.sola else "puesta", "tienda") if v.foto else None
@@ -140,6 +141,21 @@ def _mirar(ctx: Contexto, c: dict) -> None:
                             (c["para"], p.nombre, p.marca, p.tienda, p.precio, p.url, p.imagen, foto and foto.id, v.sola, v.comprobada, p.porque, date.today().isoformat()))
         for foto_id in viejas:
             fotos.borrar(ctx.con, foto_id)
+        if (nuevas := [i for i in de(ctx.con, c["para"]) if i.foto_id]) and not any(i.sola for i in nuevas):
+            trabajos.encolar(ctx.con, "plano_idea", {"idea_id": nuevas[0].id, "que": c["que"]}, f"plano_idea:{nuevas[0].id}", datetime.now())
+
+
+def _plano(ctx: Contexto, c: dict) -> None:
+    """Con modelo no se puede dibujar un outfit: una en plano, que nunca sustituye a la foto de la tienda."""
+    try:
+        i = obtener(ctx.con, c["idea_id"])
+    except LookupError:
+        return  # mientras tanto se han buscado otras
+    with tempfile.TemporaryDirectory(prefix="closet-plano-") as tmp:
+        ctx.ia.generar_plano([fotos.para_ia(fotos.obtener(ctx.con, i.foto_id), ctx.ajustes.tapar_cara)], c["que"], salida := Path(tmp, "plano.png"))
+        with transaccion(ctx.con):
+            if ctx.con.execute("SELECT 1 FROM ideas WHERE id = ?", (i.id,)).fetchone():
+                ctx.con.execute("UPDATE ideas SET plano_id = ? WHERE id = ?", (fotos.guardar(ctx.con, salida.read_bytes(), "plano", "ia").id, i.id))
 
 
 @dataclass
@@ -230,4 +246,4 @@ def _hoja(lista: list[bytes], destino: Path) -> None:
     im.save(destino, "JPEG", quality=88)
 
 
-MANEJADORES |= {"buscar_ideas": _buscar, "mirar_ideas": _mirar}
+MANEJADORES |= {"buscar_ideas": _buscar, "mirar_ideas": _mirar, "plano_idea": _plano}

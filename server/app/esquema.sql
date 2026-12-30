@@ -124,6 +124,7 @@ CREATE TABLE IF NOT EXISTS ideas (
   para TEXT NOT NULL,
   nombre TEXT NOT NULL, marca TEXT, tienda TEXT NOT NULL, precio REAL, enlace TEXT, imagen TEXT,
   foto_id INTEGER REFERENCES fotos(id),
+  plano_id INTEGER REFERENCES fotos(id), -- hecha con IA cuando todas las de las tiendas llevan modelo; solo para dibujar outfits
   sola INTEGER NOT NULL DEFAULT 0, comprobada INTEGER NOT NULL DEFAULT 0,
   porque TEXT NOT NULL DEFAULT '', vista TEXT NOT NULL
 );
