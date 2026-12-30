@@ -37,16 +37,18 @@ export function PegarFoto({ id, url, texto = "Pegar foto", nombre }: { id: numbe
 export function FotosPorCopiar({ prenda }: { prenda: Pick<PrendaDetalle, "id" | "marca" | "fotos_pendientes"> }) {
   const [vistas, setVistas] = useState<string[]>([]);
   const [rotas, setRotas] = useState<string[]>([]);
-  const fotos = prenda.fotos_pendientes.map(([url]) => url).filter((url) => !rotas.includes(url));
+  const fotos = prenda.fotos_pendientes.map(([url]) => url);
   if (!fotos.length) return null;
   const hay = fotos.some((url) => vistas.includes(url));
   return (
     <section className={hay ? "linea" : "sr-only"} aria-hidden={!hay}>
       <h2>{fotos.length === 1 ? "Queda 1 foto por copiar" : `Quedan ${fotos.length} fotos por copiar`}</h2>
-      <p>{prenda.marca ?? "La tienda"} deja verlas, pero no guardarlas. Mantén pulsada cada foto (o botón derecho), elige Copiar y toca su botón. Con una basta; con más, el tono sale mejor.</p>
+      <p>{prenda.marca ?? "La tienda"} deja verlas, pero no guardarlas. Mantén pulsada cada foto (o botón derecho), elige Copiar y toca su botón. Empieza por la de la prenda sola, sin modelo: la primera es la que se ve en el armario.</p>
       <ul className="grid grid-cols-2 gap-2.5 xl:grid-cols-3">{fotos.map((url, i) => (
         <li key={url} className="flex flex-col items-center gap-2">
-          <img src={url} alt={`Foto ${i + 1} de la tienda`} referrerPolicy="no-referrer" className="fundida h-[190px] object-contain" onLoad={() => setVistas((v) => [...v, url])} onError={() => setRotas((r) => [...r, url])} />
+          {rotas.includes(url)
+            ? <a href={url} target="_blank" rel="noreferrer" aria-label={`Abrir foto ${i + 1}`} className="dato grid h-[190px] w-full place-items-center border border-dashed border-[#b9bab8] p-2 text-center underline">No se ha cargado. Ábrela aparte</a>
+            : <img src={url} alt={`Foto ${i + 1} de la tienda`} referrerPolicy="no-referrer" className="fundida h-[190px] object-contain" onLoad={() => setVistas((v) => [...v, url])} onError={() => setRotas((r) => [...r, url])} />}
           <PegarFoto id={prenda.id} url={url} texto="Pegar" nombre={`Pegar foto ${i + 1}`} />
         </li>))}</ul>
     </section>);

@@ -60,12 +60,26 @@ test("si la tienda deja ver sus fotos pero no copiarlas, se pegan una a una", as
   abrir("/alta?prenda=9");
   fireEvent.load(await screen.findByAltText("Foto 1 de la tienda"));
   fireEvent.error(screen.getByAltText("Foto 3 de la tienda"));
-  expect(await screen.findByText("Quedan 2 fotos por copiar")).toBeVisible();
+  expect(await screen.findByText("Quedan 3 fotos por copiar")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Abrir foto 3" })).toHaveAttribute("href", urls[2]); // la que no carga no desaparece sin avisar
+  expect(screen.getByRole("button", { name: "Pegar foto 3" })).toBeVisible();
   expect(pedidas.filter((p) => p.ruta.startsWith("https://dam"))).toHaveLength(1); // si no deja leer una, no se prueba con las demás
   await persona.click(screen.getByRole("button", { name: "Pegar foto 2" }));
   expect(await screen.findByText(/No hay ninguna foto copiada/)).toBeVisible();
   await persona.click(screen.getByRole("button", { name: "Pegar foto 2" }));
   await waitFor(() => expect(pedidas.find((p) => p.metodo === "POST")?.cuerpo).toMatchObject({ url: urls[1], pegada: "true" }));
+});
+
+test("en el borrador también se puede pegar una foto que no esté en la lista, aunque ya haya otra", async () => {
+  const url = "https://dam.elcorteingles.es/z-01.jpg";
+  const pedidas = servidor({ [`GET ${url}`]: () => { throw new TypeError("Failed to fetch"); }, "GET /api/prendas/9": detalle(9, { estado: "borrador", marca: "El Corte Inglés", siguiente: "bajar_fotos", foto_id: 5, fotos: [{ id: 5, clase: "puesta", procedencia: "tienda" }], fotos_pendientes: [[url, "puesta"]], enlace_tienda: "https://www.elcorteingles.es/x" }), "GET /api/prendas/9/equivalentes": [], "POST /api/prendas/9/foto-tienda": {} });
+  const persona = userEvent.setup();
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { read: vi.fn().mockResolvedValue([{ types: ["image/png"], getType: async () => new Blob(["x"], { type: "image/png" }) }]) } });
+  abrir("/alta?prenda=9");
+  expect(await screen.findByRole("link", { name: "Abrir en El Corte Inglés" })).toBeVisible();
+  await persona.click(screen.getByRole("button", { name: "Pegar otra foto" }));
+  await waitFor(() => expect(pedidas.some((p) => p.metodo === "POST")).toBe(true));
+  expect(pedidas.find((p) => p.metodo === "POST")!.cuerpo).not.toHaveProperty("url");
 });
 
 test("lo que manda el marcador no se guarda hasta pulsar", async () => {

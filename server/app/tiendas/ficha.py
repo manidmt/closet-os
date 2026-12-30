@@ -66,8 +66,8 @@ def fotos_inditex(marca: str, urls: list[str], color: str | None) -> tuple[str |
 
 
 def fotos_corte_ingles(urls: list[str], ref: str | None = None) -> tuple[str | None, list[tuple[str, Clase]]]:
-    """Las fotos llevan la referencia en el nombre, así que también sirven para saberla. Las «-s0» son repeticiones."""
-    vistas = {u: m[1] for u in urls if (m := re.fullmatch(r"https://dam\.elcorteingles\.es/producto/www-(\d{15})-\d+\.jpg(?:\?.*)?", u))}
+    """Las fotos llevan la referencia en el nombre, así que también sirven para saberla. Las «-s0» van al final: no sabemos qué enseñan, y decide quien las ve."""
+    vistas = {u: m[1] for u in urls if (m := re.fullmatch(r"https://dam\.elcorteingles\.es/producto/www-(\d{15})-s?\d+\.jpg(?:\?.*)?", u))}
     ref = ref or next(iter(vistas.values()), None)
     return ref, [(u, "puesta") for u in sorted(vistas) if vistas[u] == ref]
 
