@@ -15,12 +15,15 @@ const mesCorto = (mes: string) => deISO(`${mes}-01`).toLocaleDateString("es-ES",
 const mesLargo = (mes: string) => mayuscula(deISO(`${mes}-01`).toLocaleDateString("es-ES", { month: "long", year: "numeric" }));
 const diaYMes = (iso: string) => deISO(iso).toLocaleDateString("es-ES", { day: "numeric", month: "long", ...(iso.slice(0, 4) !== hoy().slice(0, 4) && { year: "numeric" }) });
 
-/** Una fila por mes y una casilla por día, pintada con lo que llevaba. */
+/** Una fila por mes y una casilla por día, pintada con lo que llevaba. Al tocar un día se ve entero. */
 function Calendario({ r, mapa }: { r: Datos; mapa: Mapa }) {
+  const pocos = r.dias < 5;
+  const [dia, setDia] = useState(pocos ? r.calendario.at(-1)!.fecha : null);
+  const elegido = r.calendario.find((d) => d.fecha === dia);
   const dias = new Map(r.calendario.map((d) => [d.fecha, d.prendas]));
   const primero = r.calendario[0].fecha;
   const fila = "grid grid-cols-[1.9rem_repeat(31,minmax(0,1fr))] gap-x-[2px]";
-  return (
+  return <>
     <div className="flex max-w-3xl flex-col gap-[3px]">
       <div className={`${fila} dato !text-[11px]`} aria-hidden><span />{Array.from({ length: 31 }, (_, i) => <span key={i} className="overflow-visible whitespace-nowrap">{i === 0 || (i + 1) % 10 === 0 ? i + 1 : ""}</span>)}</div>
       {meses(primero, r.hasta).map(({ mes, dias: delMes }) => (
@@ -29,11 +32,16 @@ function Calendario({ r, mapa }: { r: Datos; mapa: Mapa }) {
           {delMes.map((d) => {
             const prendas = (dias.get(d) ?? []).map((i) => mapa.get(i)).filter((p): p is Prenda => !!p).sort((a, b) => ORDEN.indexOf(a.papel ?? "accesorio") - ORDEN.indexOf(b.papel ?? "accesorio"));
             const dentro = `${diaCorto(d)}: ${prendas.map(nombre).join(", ")}`;
-            return prendas.length ? <span key={d} role="img" aria-label={dentro} title={dentro} className="flex h-8 flex-col">{prendas.map((p) => <i key={p.id} className="flex-1" style={{ background: p.tono_hex ?? GRIS }} />)}</span>
+            return prendas.length ? <button key={d} aria-label={dentro} aria-pressed={d === dia} title={dentro} onClick={() => setDia(d === dia ? null : d)} className="flex h-8 flex-col shadow-[0_0_0_1px_#0000000f] aria-pressed:outline-2 aria-pressed:outline-offset-1 aria-pressed:outline-tinta">{prendas.map((p) => <i key={p.id} className="w-full flex-1" style={{ background: p.tono_hex ?? GRIS }} />)}</button>
               : <span key={d} className="grid h-8 place-items-center" aria-hidden>{d >= primero && d <= r.hasta && <i className="size-[3px] rounded-full bg-[#b9bab8]" />}</span>;
           })}
         </div>))}
-    </div>);
+    </div>
+    {elegido ? <div className="mt-2 grid grid-cols-[minmax(0,170px)_1fr] items-center gap-5" role="status"><Conjunto ids={elegido.prendas} mapa={mapa} />
+      <div><p className="font-semibold">{mayuscula(diaYMes(elegido.fecha))}</p>{r.dias === 1 && <p>De momento, tu año es esto.</p>}
+        <ul className="mt-1 text-sm text-suave">{elegido.prendas.map((i) => <li key={i}>{nombre(mapa.get(i))}</li>)}</ul></div></div>
+      : <p className="dato">Toca un día para ver qué llevabas.</p>}
+  </>;
 }
 
 function Colores({ familias, mapa }: { familias: Familia[]; mapa: Mapa }) {
@@ -111,9 +119,7 @@ function Contenido({ r, mapa, pasado, casa }: { r: Datos; mapa: Mapa; pasado: bo
         : <p>{pasado ? "Ese año no apuntaste ningún día." : <>Todavía no hay ningún día apuntado{r.primer_dia ? " en los últimos doce meses" : ""}. Haz la foto de hoy en <Link to="/" className="underline">Hoy</Link> y esto empieza a llenarse.</>}</p>}
     </div>
     {ultimo && <section className="linea"><h2>Cada día, con sus colores</h2>
-      <Calendario r={r} mapa={mapa} />
-      {r.dias < 5 && <div className="mt-2 grid grid-cols-[minmax(0,170px)_1fr] items-center gap-5"><Link to="/outfits" search={{ ver: "llevados" }}><Conjunto ids={ultimo.prendas} mapa={mapa} /></Link><p>{r.dias === 1 ? "De momento, tu año es esto." : `Lo último que te pusiste, el ${diaYMes(ultimo.fecha)}.`}</p></div>}
-    </section>}
+      <Calendario r={r} mapa={mapa} /></section>}
     <div className={`grid gap-5 ${pasado ? "" : "lg:grid-cols-2 lg:gap-x-14"}`}>
     <div className="flex min-w-0 flex-col gap-5">
     {(r.dias > 1 || pasado) && r.dias > 0 && <section className="linea"><h2>Lo más puesto</h2>

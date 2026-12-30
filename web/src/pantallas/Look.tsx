@@ -83,7 +83,7 @@ export function Look() {
   return (
     <main className="pantalla">
       {volver}
-      <Cabecera titulo={l.procesado ? l.titulo ?? "Look" : l.agotado ? "No ha salido" : "Mirando el look"} />
+      <Cabecera titulo={l.procesado ? l.titulo ?? "Look" : l.agotado ? "No ha salido" : l.aviso ? "En espera" : "Mirando el look"} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)] lg:gap-11">
         <div className={`grid items-start gap-3 lg:sticky lg:top-8 lg:self-start ${montado ? "grid-cols-2" : ""}`}>
           <figure><img src={urlFoto(l.foto_id, 960)} alt="La foto que quieres copiar" className={montado ? "max-h-[420px] w-full object-contain object-left-top" : "mx-auto max-h-[50vh] object-contain"} />

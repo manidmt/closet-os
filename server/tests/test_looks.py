@@ -274,7 +274,7 @@ def test_si_lo_medido_se_aleja_manda_lo_que_ve_la_ia(ctx, monkeypatch, medido, e
 
 def test_otro_color_no_es_clavado(ctx, armario):
     p = pieza(look(ctx, Vista(tipo="pantalón", papel="abajo", tono="marrón oscuro")), "abajo")
-    assert p.prenda_id == armario["vestir"] and p.nivel == "parecida" and p.diferencias == ["en negro y no en marrón oscuro"]
+    assert p.prenda_id == armario["vestir"] and p.nivel == "parecida" and p.diferencias == ["en negro en vez de marrón oscuro"]
 
 
 def test_beige_hace_el_papel_de_camel(ctx, armario):

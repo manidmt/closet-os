@@ -147,7 +147,7 @@ def comparar(v: Vista, hexa: str | None, p: Prenda) -> Medida:
     if v.tipo != p.tipo and p.tipo:
         r.append(f"{p.tipo} en vez de {v.tipo}")
     if color > 9 and p.tono and p.tono != v.tono:
-        r.append(f"en {p.tono} y no en {v.tono}")
+        r.append(f"en {p.tono} en vez de {v.tono}")
     if abs(ancho) >= 1:
         r.append(f"corte más {'ancho' if ancho > 0 else 'ceñido'}")
     if grosor:
