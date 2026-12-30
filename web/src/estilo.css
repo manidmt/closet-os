@@ -43,5 +43,7 @@
   .pantalla { flex: 1; min-width: 0; padding: 20px 18px 24px; display: flex; flex-direction: column; gap: 20px; }
   /* El fondo de las fotos de tienda se funde con el de la página; el tono de la prenda queda igual */
   .fundida { mix-blend-mode: multiply; filter: brightness(1.07); }
+  /* Sin esto, una camiseta blanca se pierde en el fondo claro */
+  .recortada { filter: drop-shadow(0 1px 1.5px #0003); }
   @media (min-width: 900px) { .pantalla { padding: 32px 40px; max-width: 1240px; } }
 }

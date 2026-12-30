@@ -1,7 +1,7 @@
 /** Consultas compartidas entre pantallas. */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { consulta, pedir, type Casas, type Outfit, type Prenda, type PrendaDetalle, type Vocabulario } from "./api";
+import { consulta, pedir, type Casas, type Mirada, type Outfit, type Prenda, type PrendaDetalle, type Sugerencias, type Vocabulario } from "./api";
 import { bajarFotosDeTienda, haFallado } from "./fotosTienda";
 
 export const hoy = () => aISO(new Date());
@@ -29,10 +29,13 @@ export const usePrenda = (id: number, vigilar = false) => useQuery({
   queryKey: ["prenda", id], queryFn: () => pedir<PrendaDetalle>(`/api/prendas/${id}`), refetchInterval: (q) => (vigilar || q.state.data?.siguiente === "esperar" ? 2500 : false),
 });
 
+export const useSugerencias = () => useQuery({ queryKey: ["sugerencias"], queryFn: () => pedir<Sugerencias>("/api/sugerencias"), refetchInterval: (q) => (q.state.data?.pensando ? 4000 : false) });
+export const useMirada = (ids: number[]) => useQuery({ queryKey: ["mirada", ids], enabled: ids.length > 0, queryFn: () => pedir<Mirada>(`/api/outfits/mirar?${ids.map((i) => `prenda=${i}`).join("&")}`) });
+
 /** Tras cualquier cambio en prendas o días, que todo lo que los enseñe se refresque. */
 export function useRefrescar() {
   const cliente = useQueryClient();
-  return () => Promise.all(["prendas", "prenda", "dias", "dia", "equivalentes"].map((k) => cliente.invalidateQueries({ queryKey: [k] })));
+  return () => Promise.all(["prendas", "prenda", "dias", "dia", "equivalentes", "sugerencias", "mirada"].map((k) => cliente.invalidateQueries({ queryKey: [k] })));
 }
 
 /** Con la app abierta, baja en segundo plano las fotos que la tienda no da al servidor. */

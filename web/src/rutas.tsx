@@ -8,6 +8,7 @@ import { Alta } from "./pantallas/Alta";
 import { Armario } from "./pantallas/Armario";
 import { Confirmar } from "./pantallas/Confirmar";
 import { Hoy } from "./pantallas/Hoy";
+import { Outfits, type BusquedaOutfits } from "./pantallas/Outfits";
 import { Prenda } from "./pantallas/Prenda";
 import { vaciarCola } from "./subidas";
 
@@ -39,7 +40,7 @@ function Marco() {
       <div className="flex min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:order-2 lg:pb-0"><Outlet /></div>
       <nav className="fixed inset-x-0 bottom-0 z-10 flex border-t border-linea bg-fondo pb-[env(safe-area-inset-bottom)] lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:border-r lg:border-t-0 lg:pl-7 lg:pt-8">
         <span className="mb-5 hidden text-xl font-semibold [font-stretch:112%] lg:block">Closet</span>
-        <Link to="/" activeOptions={{ exact: true }} className={enlace}>Hoy</Link><Link to="/alta" search={{}} activeOptions={{ includeSearch: false }} className={enlace}>Añadir</Link><Link to="/armario" search={{}} activeOptions={{ includeSearch: false }} className={enlace}>Armario</Link>
+        <Link to="/" activeOptions={{ exact: true }} className={enlace}>Hoy</Link><Link to="/outfits" search={{}} activeOptions={{ includeSearch: false }} className={enlace}>Outfits</Link><Link to="/alta" search={{}} activeOptions={{ includeSearch: false }} className={enlace}>Añadir</Link><Link to="/armario" search={{}} activeOptions={{ includeSearch: false }} className={enlace}>Armario</Link>
       </nav>
     </div>);
 }
@@ -50,6 +51,11 @@ const rutas = raiz.addChildren([
   createRoute({
     getParentRoute: () => raiz, path: "/armario", component: Armario,
     validateSearch: (s: Record<string, unknown>): FiltrosArmario => Object.fromEntries(CAMPOS.filter((c) => s[c] != null && s[c] !== "").map((c) => [c, String(s[c])])),
+  }),
+  createRoute({
+    getParentRoute: () => raiz, path: "/outfits", component: Outfits,
+    validateSearch: (s: Record<string, unknown>): BusquedaOutfits => ({
+      ...(s.ver === "sugeridos" || s.ver === "llevados" ? { ver: s.ver } : {}), ...(/^\d+(-\d+)*$/.test(String(s.p ?? "")) ? { p: String(s.p) } : {}) }),
   }),
   createRoute({ getParentRoute: () => raiz, path: "/prenda/$id", component: Prenda }),
   createRoute({ getParentRoute: () => raiz, path: "/alta", component: Alta, validateSearch: (s: Record<string, unknown>): { prenda?: number } => (Number(s.prenda) > 0 ? { prenda: Number(s.prenda) } : {}) }),

@@ -34,6 +34,7 @@ export interface Prenda {
   origenes: Record<string, "usuario" | "tienda" | "etiqueta" | "foto">;
   foto_id: number | null;
   foto_procedencia: "tienda" | "mia" | "ia" | null;
+  foto_outfit_id: number | null;
   fotos_pendientes: [string, string][];
   aviso: string | null;
   vieja_id: string | null;
@@ -51,6 +52,9 @@ export interface Outfit {
   id: number; fecha: string; estado: "por_confirmar" | "puesto" | "planificado"; foto_id: number | null; procesado: boolean;
   ocasion: string | null; nota: string | null; aviso: string | null; prendas: number[]; detecciones: Deteccion[];
 }
+export interface Sugerencia { prendas: number[]; titulo: string | null; motivo: string | null; ocasion: string | null; origen: "ia" | "mia" | "reglas"; valor: "gusta" | "no" | null; de_temporada: boolean }
+export interface Sugerencias { outfits: Sugerencia[]; pensando: boolean; aviso: string | null }
+export interface Mirada { avisos: { texto: string; grave: boolean }[]; puesto: string | null; titulo: string | null; motivo: string | null; ocasion: string | null; valor: "gusta" | "no" | null }
 export interface Decision { deteccion_id: number | null; accion: "mia" | "nueva" | "saltar"; prenda_id: number | null }
 export interface Casas { casas: string[]; actual: string }
 export interface Trabajo { id: number; tipo: string; estado: string; error: string | null; carga: Record<string, unknown> }
@@ -87,6 +91,8 @@ export async function pedir<T>(ruta: string, opciones: RequestInit & { json?: un
 }
 
 export const urlFoto = (id: number, ancho: 320 | 960 = 320) => `/api/fotos/${id}?ancho=${ancho}`;
+
+export const urlRecorte = (id: number) => `/api/fotos/${id}/recorte`;
 
 export function consulta(filtros: Record<string, string | undefined>): string {
   const q = new URLSearchParams(Object.entries(filtros).filter((par): par is [string, string] => !!par[1]));

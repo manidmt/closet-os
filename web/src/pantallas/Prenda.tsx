@@ -44,6 +44,7 @@ export function Prenda() {
               <div><h1>{p.nombre ?? "Sin nombre"}</h1><p className="dato mt-1.5">{[p.marca, [p.referencia, p.codigo_color].filter(Boolean).join("/")].filter(Boolean).join(" ")}{p.enlace && <> · <a className="underline" href={p.enlace} target="_blank" rel="noreferrer">Ver en la tienda</a></>}</p></div>
               {p.estado !== "activa" && <p className="font-semibold text-duda">{{ borrador: "Es un borrador", deseada: "La quieres, no la tienes", archivada: "Ya no la tienes" }[p.estado]}</p>}
               <Ficha p={p} />
+              {p.estado === "activa" && p.papel && p.papel !== "accesorio" && <Link to="/outfits" search={{ p: String(p.id) }} className="sec self-start">Buscarle combinación</Link>}
               <CompararFotos prenda={p} />
               {haFallado(p) && <FotosPorCopiar prenda={p} />}
               <section className="linea"><h2>Añadir más fotos</h2><p className="text-suave">Con varias, el tono sale mejor. También puedes copiar una de cualquier web y pegarla.</p><BuscarMasFotos prenda={p} /><PegarFoto id={p.id} /><SubirFoto prendaId={p.id} modos={["prenda", "etiqueta"]} alSubir={() => void refrescar()} /></section>

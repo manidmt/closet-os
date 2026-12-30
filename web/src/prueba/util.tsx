@@ -14,7 +14,7 @@ export function prenda(id: number, d: Partial<Prenda> = {}): Prenda {
   return {
     id, estado: "activa", nombre: `Prenda ${id}`, tipo: null, papel: null, marca: null, referencia: null, codigo_color: null, enlace: null, talla: null, tono: null, tono_hex: null, colores_secundarios: [],
     estampado: null, logo: null, corte: null, largo: null, composicion: null, tejido: null, grosor: null, formalidad: null, estilos: [], temporadas: [], casa: "Madrid", precio: null, fecha_compra: null, notas: null,
-    origenes: {}, foto_id: null, foto_procedencia: null, fotos_pendientes: [], aviso: null, vieja_id: null, usos: 0, ultimo_uso: null, ...d,
+    origenes: {}, foto_id: null, foto_procedencia: null, foto_outfit_id: null, fotos_pendientes: [], aviso: null, vieja_id: null, usos: 0, ultimo_uso: null, ...d,
   };
 }
 export const detalle = (id: number, d: Partial<PrendaDetalle> = {}): PrendaDetalle => ({ ...prenda(id, d), fotos: [], siguiente: "completa", enlace_tienda: null, ...d });
@@ -27,7 +27,7 @@ export const respuesta = (cuerpo: unknown, status = 200) => new Response(status 
 export function servidor(rutas: Record<string, Respuesta>) {
   const pedidas: { metodo: string; ruta: string; cuerpo: any }[] = [];
   const base: Record<string, Respuesta> = {
-    "GET /api/vocabulario": VOCABULARIO, "GET /api/casas": { casas: ["Pueblo", "Playa", "Madrid"], actual: "Madrid" }, "GET /api/prendas": [], "GET /api/dias": [], "GET /api/trabajos": [], ...rutas,
+    "GET /api/vocabulario": VOCABULARIO, "GET /api/casas": { casas: ["Pueblo", "Playa", "Madrid"], actual: "Madrid" }, "GET /api/prendas": [], "GET /api/dias": [], "GET /api/trabajos": [], "GET /api/sugerencias": { outfits: [], pensando: false, aviso: null }, ...rutas,
   };
   vi.stubGlobal("fetch", vi.fn(async (destino: string, op: RequestInit = {}) => {
     const url = new URL(destino, "http://localhost");
