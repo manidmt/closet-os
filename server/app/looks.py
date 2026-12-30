@@ -25,9 +25,10 @@ from .trabajador import MANEJADORES, Contexto
 from .vocabulario import AJENOS, TONOS
 
 TRABAJO = "look"
-IGUAL, LEJOS, INUTIL = 16, 45, 62  # coste de cambiar una pieza por otra: clavada, ya no es parecida, ni para salir del paso
+IGUAL, LEJOS, INUTIL = 16, 48, 74  # coste de cambiar una pieza por otra: clavada, ya no es parecida, ni para salir del paso
 OTRO_TIPO = 34
 _GRAVE, _LEVE = 60, 15
+_FIABLE = 18  # más lejos del tono que nombra la IA, lo medido es la luz de la foto y no la prenda
 _DE_CERCA = 6  # opciones por zona que se combinan
 _ALGO = {"arriba": "algo de arriba", "abajo": "algo de abajo", "calzado": "calzado", "capa": "una capa"}
 
@@ -37,13 +38,23 @@ _CAMBIOS = {frozenset(par.split("/")): coste for coste, pares in {
     9: "camiseta/camiseta de tirantes,camiseta/top,zapatos/mocasines,mocasines/bailarinas,falda/pantalón,falda/chino",
     13: "camiseta/polo,camisa/polo,jersey/sudadera,abrigo/gabardina,cazadora/sobrecamisa,cárdigan/sobrecamisa,chino/vaquero,falda/vaquero,zapatos/botas,zapatos/tacones,mocasines/tacones,botas/tacones,pantalón corto/bañador",
     17: "cazadora/plumífero,plumífero/chaleco,pantalón/vaquero,pantalón/pantalón de chándal,mocasines/botas,camiseta/blusa,falda/pantalón corto,zapatos/bailarinas",
-    22: "abrigo/plumífero,americana/sobrecamisa,americana/cárdigan,americana/abrigo,camiseta/camisa,camiseta/sudadera,polo/jersey,vaquero/pantalón de chándal,chino/pantalón de chándal,zapatillas/zapatos,zapatillas/botas,zapatillas/bailarinas,cazadora/chaleco",
+    22: "abrigo/plumífero,americana/sobrecamisa,americana/cárdigan,americana/abrigo,camiseta/camisa,camiseta/sudadera,polo/jersey,vaquero/pantalón de chándal,chino/pantalón de chándal,zapatillas/zapatos,zapatillas/bailarinas,cazadora/chaleco",
     27: "camiseta/jersey,camisa/jersey,camisa/sudadera,polo/sudadera,abrigo/cazadora,gabardina/cazadora,zapatillas/mocasines,sandalias/mocasines,sandalias/bailarinas,sandalias/tacones",
+    30: "zapatillas/botas",
 }.items() for par in pares.split(",")}
 _ENTEROS = {"vestido", "mono"}  # hacen de arriba y de abajo a la vez
 _ANCHO = {"slim": 0, "a medida": 1, "recto": 1.5, "regular": 1.5, "cropped": 2, "boxy": 2.5, "relajado": 2.5, "cargo": 3, "oversize": 3.5, "ancho": 3.5, "balloon": 4, "parachute": 4}
 _GROSOR = {"fino": 0, "medio": 1, "grueso": 2}
-_DIBUJO = re.compile(r"ray|cuadr|flor|estampad|lunar|animal|leopard|camufl|print|tartán|espiga", re.I)
+_DIBUJO = re.compile(r"ray|cuadr|flor|estampad|lunar|animal|leopard|camufl|print|mote|tartán|espiga", re.I)
+
+
+@dataclass
+class Medida:
+    prenda: Prenda
+    coste: float
+    diferencias: list[str] = field(default_factory=list)
+    lejos: bool = False  # ya no es parecida
+    igual: bool = False
 
 
 @dataclass
@@ -111,17 +122,23 @@ def _colores(a: str | None, b: str | None) -> tuple[float, float]:
 
 
 def _tierra(hexa: str) -> bool:
-    luz, _, matiz = tono.color(hexa)
-    return 35 <= matiz <= 100 and luz < 75
+    luz, viveza, matiz = tono.color(hexa)
+    return 35 <= matiz <= 100 and viveza >= 5 and 20 < luz < 85
 
 
-def comparar(v: Vista, hexa: str | None, p: Prenda) -> tuple[float, bool, list[str]]:
+def _de_color(hexa: str) -> bool:
+    return tono.color(hexa)[0] > 30 and tono.color(hexa)[1] > 14 and not _tierra(hexa)
+
+
+def comparar(v: Vista, hexa: str | None, p: Prenda) -> Medida:
     """Cuánto cuesta que esa prenda haga el papel de la del look, si se queda lejos, y en qué se nota."""
     tipo = _tipos(v.tipo, p.tipo)
     luz, viveza = _colores(hexa, p.tono_hex)
-    color = min(60, ((.5 * luz) ** 2 + (1.7 * viveza) ** 2) ** .5)
     if v.tipo == p.tipo == "vaquero" or hexa and p.tono_hex and _tierra(hexa) and _tierra(p.tono_hex):
-        color, viveza = color * .6, viveza * .6  # un vaquero por otro o un marrón por otro casi siempre valen
+        viveza *= .6  # un vaquero por otro o un marrón por otro casi siempre valen
+    elif hexa and p.tono_hex and any(_de_color(a) and tono.color(b)[1] < 8 for a, b in ((hexa, p.tono_hex), (p.tono_hex, hexa))):
+        tipo += 15  # una pieza de color no hace de neutra, ni al revés
+    color = min(60, ((.5 * luz) ** 2 + (1.7 * viveza) ** 2) ** .5)
     ancho = _ANCHO[p.corte] - _ANCHO[v.corte] if v.corte in _ANCHO and p.corte in _ANCHO and v.papel != "calzado" else 0
     grosor = _GROSOR[p.grosor] - _GROSOR[v.grosor] if v.grosor in _GROSOR and p.grosor in _GROSOR and v.papel != "calzado" else 0
     dibujo = bool(_DIBUJO.search(v.estampado or "")), bool(_DIBUJO.search(p.estampado or ""))
@@ -137,7 +154,8 @@ def comparar(v: Vista, hexa: str | None, p: Prenda) -> tuple[float, bool, list[s
         r.append(f"tejido más {'grueso' if grosor > 0 else 'fino'}")
     if dibujo[0] != dibujo[1]:
         r.append("con dibujo" if dibujo[1] else "sin el dibujo")
-    return coste, coste > LEJOS or tipo >= OTRO_TIPO or luz > 45 or viveza > 30, r
+    lejos = coste > LEJOS or tipo >= OTRO_TIPO or luz > 45 or viveza > 30
+    return Medida(p, coste + 12 * lejos, r, lejos, not r or coste <= IGUAL and color <= 9)
 
 
 def _de_relleno(p: Prenda, vistas: list[Vista], zona: str) -> float:
@@ -170,6 +188,8 @@ def _nombre(p: Prenda) -> str:
 
 
 def _llamar(v: Vista, zona: str) -> str:
+    if v.tono.startswith(v.tipo):  # «vaquero en vaquero medio» no
+        return v.tono
     return f"{_ALGO[zona] if v.tipo in AJENOS else v.tipo}{f' en {v.tono}' if v.tono else ''}"
 
 
@@ -179,18 +199,18 @@ def montar(vistas: list[tuple[Vista, str | None]], armario: list[Prenda], casa: 
     if not zonas:
         return {"frase": "No veo ropa que copiar en esta foto. Prueba con otra en la que se vea el conjunto."}
     por_id = {p.id: p for p in armario}
-    lista = {}  # zona -> [(coste, lejos, diferencias, prenda)] de menos a más coste, lo de esta casa primero
+    lista: dict[str, list[Medida]] = {}  # de menos a más coste, lo de esta casa primero
     for z in (z for z in ORDEN if z in zonas or z in OBLIGATORIOS):
         v = zonas.get(z)
-        medidas = [(*(comparar(v, hexas[id(v)], p) if v else (_de_relleno(p, list(zonas.values()), z), False, [])), p) for p in armario if p.papel == z]
-        lista[z] = sorted(medidas, key=lambda m: (m[3].casa != casa, m[0], m[3].id))
+        medidas = [comparar(v, hexas[id(v)], p) if v else Medida(p, _de_relleno(p, list(zonas.values()), z)) for p in armario if p.papel == z]
+        lista[z] = sorted(medidas, key=lambda m: (m.prenda.casa != casa, m.coste, m.prenda.id))
 
     posibles = []
     for z, medidas in lista.items():
-        if z in elegidas and (elegidas[z] is None or elegidas[z] in {m[3].id for m in medidas}):
-            posibles.append([(0, next((m[3] for m in medidas if m[3].id == elegidas[z]), None))])
+        if z in elegidas and (elegidas[z] is None or elegidas[z] in {m.prenda.id for m in medidas}):
+            posibles.append([(0, next((m.prenda for m in medidas if m.prenda.id == elegidas[z]), None))])
             continue
-        aqui = [(m[0], m[3]) for m in medidas if m[3].casa == casa][:_DE_CERCA]
+        aqui = [(m.coste, m.prenda) for m in medidas if m.prenda.casa == casa][:_DE_CERCA]
         if z not in OBLIGATORIOS:  # sin nada que se le acerque, mejor sin capa que con una que no pinta nada
             aqui = [(c, p) for c, p in aqui if c <= INUTIL] + [(INUTIL, None)]
         posibles.append(aqui or [(0, None)])
@@ -208,31 +228,34 @@ def montar(vistas: list[tuple[Vista, str | None]], armario: list[Prenda], casa: 
     piezas, falta = [], []
     for z, medidas in lista.items():
         v, p = zonas.get(z), puesta[z]
-        suya = next((m for m in medidas if p and m[3].id == p.id), None)
-        aqui, fuera = [m for m in medidas if m[3].casa == casa], [m for m in medidas if m[3].casa != casa]
+        suya = next((m for m in medidas if p and m.prenda.id == p.id), None)
+        aqui, fuera = [m for m in medidas if m.prenda.casa == casa], [m for m in medidas if m.prenda.casa != casa]
         if v is None:
             nivel, nota = "no_se_ve", None
         else:
             cerca = suya or (aqui[0] if aqui else None)
-            nivel, nota = "falta" if not cerca or cerca[1] else "igual" if cerca[0] <= IGUAL or not cerca[2] else "parecida", None
-            if nivel == "falta" and z not in elegidas and fuera and not fuera[0][1]:
-                nivel, nota = "otra_casa", f"En {fuera[0][3].casa} tienes una que sí: {_nombre(fuera[0][3])}" if fuera[0][3].casa else None
+            nivel, nota = "falta" if not cerca or cerca.lejos else "igual" if cerca.igual else "parecida", None
+            if nivel == "falta" and z not in elegidas and fuera and not fuera[0].lejos:
+                nivel, nota = "otra_casa", f"En {fuera[0].prenda.casa} tienes una que sí: {_nombre(fuera[0].prenda)}" if fuera[0].prenda.casa else None
             if nivel == "falta":
                 falta.append(_llamar(v, z))
-        if z not in elegidas and p and aqui and aqui[0][3].id != p.id:
-            primera = aqui[0][3]
+        if z not in elegidas and p and aqui and aqui[0].prenda.id != p.id:
+            primera = aqui[0].prenda
             pegas = [a for a in avisos([primera, *(x for x in outfit if x.papel != z)]) if a not in avisos(outfit)]
             nota = f"{_nombre(primera)} se parece más, pero no pega con el resto" + (f". {pegas[0].texto}" if pegas else "")
-        ofrecidas = aqui[:4] + [m for m in fuera[:1] if v and (not aqui or m[0] < aqui[0][0] - 5)]
+        ofrecidas = aqui[:4] + [m for m in fuera[:1] if v and (not aqui or m.coste < aqui[0].coste - 5)]
         if suya and suya not in ofrecidas:
             ofrecidas = [suya, *ofrecidas]
-        piezas.append(Pieza(z, nivel, asdict(v) if v else None, p.id if p else None, suya[2] if suya else [], nota,
-                            [Opcion(m[3].id, m[2], m[3].casa if m[3].casa != casa else None) for m in ofrecidas]))
+        piezas.append(Pieza(z, nivel, asdict(v) if v else None, p.id if p else None, suya.diferencias if suya else [], nota,
+                            [Opcion(m.prenda.id, m.diferencias, m.prenda.casa if m.prenda.casa != casa else None) for m in ofrecidas]))
 
     extras = []
     for v in sobran:
-        medidas = sorted(((*comparar(v, hexas[id(v)], p), p) for p in armario if p.papel == v.papel and p.casa == casa and p.id not in {x.id for x in outfit}), key=lambda m: m[0])
-        extras.append(Extra(v.tipo, v.tono, v.papel in ("arriba", "capa"), medidas[0][3].id if medidas and not medidas[0][1] else None))
+        if v.tipo == "otro accesorio":  # una maleta, una pulsera: no dice nada de cómo vestirse
+            continue
+        medidas = [comparar(v, hexas[id(v)], p) for p in armario if p.papel == v.papel and p.casa == casa and p not in outfit]
+        mejor_extra = min(medidas, key=lambda m: m.coste, default=None)
+        extras.append(Extra(v.tipo, v.tono, v.papel in ("arriba", "capa"), mejor_extra.prenda.id if mejor_extra and not mejor_extra.lejos else None))
     return {"prendas": [p.id for p in outfit], "avisos": avisos(outfit), "piezas": piezas, "falta": falta, "extras": extras, "frase": _frase(zonas, piezas, falta)}
 
 
@@ -246,7 +269,7 @@ def _frase(zonas: dict[str, Vista], piezas: list[Pieza], falta: list[str]) -> st
         r = ["Lo tienes casi clavado." if all(p.nivel == "igual" for p in vistas) else "Te sale con lo que tienes."]
     if zonas.get("arriba") and zonas["arriba"].tipo in _ENTEROS:
         r.append(f"El {zonas['arriba'].tipo} lo hago con dos piezas.")
-    ocultas = [{"arriba": "lo de arriba", "abajo": "el pantalón", "calzado": "el calzado"}[p.zona] for p in piezas if p.nivel == "no_se_ve"]
+    ocultas = [{"arriba": "lo de debajo" if "capa" in zonas else "lo de arriba", "abajo": "el pantalón", "calzado": "el calzado"}[p.zona] for p in piezas if p.nivel == "no_se_ve"]
     if ocultas:
         r.append(f"En la foto no se ve {' ni '.join(ocultas)}: he puesto algo que pega.")
     return " ".join(r)
@@ -377,12 +400,12 @@ def mirar_foto(ctx: Contexto, look_id: int) -> None:
 
 
 def _tono(foto: fotos.Foto, v: Vista) -> str | None:
-    """El color medido, si cuadra con lo que ve la IA. En una foto de calle el centro de una prenda puede ser un bolso o una mano."""
+    """El color medido, si cuadra con lo que ve la IA. En una foto de calle hay sol de tarde, sombras y manos por medio, y ella eso lo descuenta."""
     visto = TONOS.get(v.tono)
     if not v.caja:
         return visto
     hexa = tono.medir(foto.ruta, "look", v.caja, v.tono)
-    return visto if visto and tono.distancia(hexa, visto) > tono.CERCA else hexa
+    return visto if visto and tono.distancia(hexa, visto) > _FIABLE else hexa
 
 
 MANEJADORES[TRABAJO] = lambda ctx, c: mirar_foto(ctx, c["look_id"])

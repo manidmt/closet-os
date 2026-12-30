@@ -27,7 +27,7 @@ PIDE: dict[str, str] = {
                 "Lo que no se lea bien va a null. La lista de prendas va vacía salvo que la prenda se vea.",
     "captura": "Es la captura de pantalla de una tienda. Copia nombre, marca, referencia, código de color y composición si aparecen. En prendas pon un solo elemento: la prenda que se vende, "
                "con la caja ajustada a la foto donde mejor se vea, sin textos ni botones.",
-    "look": "Es una foto de otra persona, o de ropa colocada, con un conjunto que quiero copiar con mi ropa. personas: cuánta gente se ve de verdad, 0 si nadie. "
+    "look": "Es una foto de otra persona, o de ropa colocada, con un conjunto que quiero copiar con mi ropa. personas: cuánta gente posa o protagoniza la foto, sin contar público ni quien pasa por detrás; 0 si nadie. "
             "Describe un solo conjunto: el de la persona protagonista (la más grande y centrada), sin mezclar ropa de dos; si no hay nadie pero sí un conjunto colocado, ese. "
             "Lista cada prenda, calzado y accesorio que lleva, de arriba abajo y de fuera adentro, también lo que asoma en parte (visibilidad 'parcial'). No añadas nada que no se vea. "
             "Si no hay ropa que copiar, lista vacía. nombre: de dos a cuatro palabras sobre la ropa para reconocer el conjunto, sin describir a la persona.",

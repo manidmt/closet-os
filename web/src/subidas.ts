@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { pedir, Rechazo, SesionCaducada } from "./api";
 
-type Destino = "dia" | "alta";
+type Destino = "dia" | "alta" | "look";
 interface EnCola { clave: string; destino: Destino; datos: ArrayBuffer; tipo: string; nombre: string; extra: Record<string, string>; creada: number; rechazo?: string }
 export interface Pendientes {
   pendientes: number;
@@ -12,7 +12,7 @@ export interface Pendientes {
   rechazos: Record<string, string>;
 }
 
-const RUTAS: Record<Destino, string> = { dia: "/api/dias/foto", alta: "/api/altas/foto" };
+const RUTAS: Record<Destino, string> = { dia: "/api/dias/foto", alta: "/api/altas/foto", look: "/api/looks/foto" };
 const ALMACEN = "fotos";
 
 function abrir(): Promise<IDBDatabase> {

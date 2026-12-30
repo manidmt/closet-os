@@ -146,7 +146,7 @@ export function Outfits() {
   const pestana = "border-b-2 border-transparent py-2 text-suave aria-[current=page]:border-tinta aria-[current=page]:font-semibold aria-[current=page]:text-tinta";
   return (
     <main className="pantalla">
-      <Cabecera titulo="Outfits" />
+      <Cabecera titulo="Outfits"><Link to="/looks" className="py-2 underline">Copiar un look</Link></Cabecera>
       <nav aria-label="Outfits" className="-mt-2 flex gap-6">{([[undefined, "Probar"], ["sugeridos", "Sugeridos"], ["llevados", "Llevados"]] as const).map(([v, texto]) =>
         <Link key={texto} to="/outfits" search={{ ...(v && { ver: v }), ...(p && { p }) }} replace activeOptions={{ exact: true, includeSearch: true }} aria-current={ver === v ? "page" : undefined} className={pestana}>{texto}</Link>)}</nav>
       <Aviso error={error ?? falloCasas} />

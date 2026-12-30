@@ -252,3 +252,37 @@ def test_las_tiendas_que_nos_rechazan_no_se_visitan(con, monkeypatch):
         with pytest.raises(ValueError, match="pégala"):
             looks.recibir_enlace(con, url)
     assert pedidas == []
+
+
+# --- Casos sacados de fotos reales de Wikimedia Commons ----------------------------
+
+@pytest.mark.parametrize("medido", ["#1e1e20", "#26201b", "#383d46"])
+def test_unas_zapatillas_negras_no_son_unas_botas_marrones_ni_unas_de_correr_turquesa(ctx, armario, monkeypatch, medido):
+    """Medido en las fotos: con luz de tarde el negro tira a marrón y con focos, a azul."""
+    monkeypatch.setattr(looks.tono, "medir", lambda *a: medido)
+    crear(ctx.con, {"tipo": "zapatillas", "tono": "turquesa", "tono_hex": "#76a3ad", "formalidad": 1, "casa": "Madrid"}, "usuario", estado="activa")
+    p = pieza(look(ctx, Vista(tipo="zapatillas", papel="calzado", tono="negro", formalidad=2, caja=(10, 10, 90, 90))), "calzado")
+    assert (p.prenda_id, p.nivel) == (armario["zapatillas"], "falta")
+
+
+@pytest.mark.parametrize("medido,esperado", [("#7b706c", "#5b7694"), ("#64798f", "#64798f")])
+def test_si_lo_medido_se_aleja_manda_lo_que_ve_la_ia(ctx, monkeypatch, medido, esperado):
+    monkeypatch.setattr(looks.tono, "medir", lambda *a: medido)
+    l = look(ctx, Vista(tipo="vaquero", papel="abajo", tono="vaquero medio", caja=(10, 10, 90, 90)))
+    assert json.loads(ctx.con.execute("SELECT vistas FROM looks WHERE id = ?", (l.id,)).fetchone()[0])[0]["tono_hex"] == esperado
+
+
+def test_otro_color_no_es_clavado(ctx, armario):
+    p = pieza(look(ctx, Vista(tipo="pantalón", papel="abajo", tono="marrón oscuro")), "abajo")
+    assert p.prenda_id == armario["vestir"] and p.nivel == "parecida" and p.diferencias == ["en negro y no en marrón oscuro"]
+
+
+def test_beige_hace_el_papel_de_camel(ctx, armario):
+    beige = mia(ctx.con, "pantalón", "beige", corte="relajado", formalidad=4)
+    p = pieza(look(ctx, Vista(tipo="falda", papel="abajo", tono="camel", corte="ancho", formalidad=3)), "abajo")
+    assert (p.prenda_id, p.nivel) == (beige, "parecida")
+
+
+def test_la_maleta_no_es_del_look_y_bajo_una_americana_cerrada_no_se_ve(ctx, armario):
+    l = look(ctx, AMERICANA, VAQUERO, BLANCAS, Vista(tipo="otro accesorio", papel="accesorio", tono="antracita"))
+    assert l.extras == [] and "no se ve lo de debajo" in l.frase
