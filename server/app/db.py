@@ -19,9 +19,11 @@ def conectar(ruta: Path) -> sqlite3.Connection:
         with transaccion(con):
             if not con.execute("SELECT 1 FROM casas").fetchone():
                 con.executemany("INSERT INTO casas VALUES (?, ?, ?)", [(c, i, c == "Madrid") for i, c in enumerate(CASAS)])
-        con.execute("PRAGMA user_version = 2")
-    elif con.execute("PRAGMA user_version").fetchone()[0] == 1:
+        con.execute("PRAGMA user_version = 3")
+    if con.execute("PRAGMA user_version").fetchone()[0] == 1:
         _sin_reutilizar_numeros(con)
+    if con.execute("PRAGMA user_version").fetchone()[0] == 2:
+        _tono_por_foto(con)
     return con
 
 
@@ -46,6 +48,15 @@ def _sin_reutilizar_numeros(con: sqlite3.Connection) -> None:
             con.execute("PRAGMA user_version = 2")
     finally:
         con.execute("PRAGMA foreign_keys = ON")
+
+
+def _tono_por_foto(con: sqlite3.Connection) -> None:
+    """Versión 3: cada foto guarda el color que se ha medido en ella."""
+    with transaccion(con):
+        hay = {f["name"] for f in con.execute("PRAGMA table_info(fotos)")}
+        for columna in {"tono_hex", "visto"} - hay:
+            con.execute(f"ALTER TABLE fotos ADD COLUMN {columna} TEXT")
+        con.execute("PRAGMA user_version = 3")
 
 
 @contextmanager

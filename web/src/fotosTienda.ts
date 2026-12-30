@@ -3,8 +3,9 @@ import { pedir, SesionCaducada, type Prenda } from "./api";
 
 /** Las que ya han fallado mientras la app está abierta: a una tienda que dice que no, no se le insiste. */
 const fallidas = new Set<string>();
+const cerradas = new Set<string>(); // tiendas que no dejan leer ninguna
 
-export const haFallado = (p: Prenda) => p.fotos_pendientes.some(([url]) => fallidas.has(url));
+export const haFallado = (p: Prenda) => p.fotos_pendientes.some(([url]) => fallidas.has(url) || cerradas.has(new URL(url).origin));
 
 const enMarcha = new Map<number, Promise<number>>();
 
@@ -20,14 +21,15 @@ export function bajarFotosDeTienda(p: Prenda): Promise<number> {
 async function bajar(p: Prenda): Promise<number> {
   let hechas = 0;
   for (const [url] of p.fotos_pendientes) {
-    if (fallidas.has(url)) continue;
+    if (fallidas.has(url) || cerradas.has(new URL(url).origin)) continue;
     let foto: Blob;
     try {
       const r = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" });
       if (!r.ok) throw new Error(String(r.status));
       foto = await r.blob();
-    } catch {
+    } catch (e) {
       fallidas.add(url);
+      if (e instanceof TypeError && navigator.onLine) cerradas.add(new URL(url).origin);
       continue;
     }
     const cuerpo = new FormData();

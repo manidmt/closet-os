@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS fotos (
   prenda_id INTEGER REFERENCES prendas(id) ON DELETE CASCADE,
   clase TEXT NOT NULL, procedencia TEXT NOT NULL, fichero TEXT NOT NULL,
   clave TEXT UNIQUE,
-  creada TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  creada TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  tono_hex TEXT, visto TEXT -- color medido en esta foto y nombre que le da la IA
 );
 CREATE INDEX IF NOT EXISTS fotos_prenda ON fotos(prenda_id);
 CREATE TABLE IF NOT EXISTS outfits (

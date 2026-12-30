@@ -32,7 +32,7 @@ Compila la web y arranca tres unidades de usuario: `closet-web` (127.0.0.1:8097)
 
 ## Copias
 
-Cada día a las 4:30, en `~/backups/closet-os`: 14 copias de la base y todas las fotos. Las fotos borradas en la aplicación siguen en la copia.
+Cada día a las 4:30, en `~/backups/closet-os` y en `/mnt/trabajo/closet-os` (otro disco): 14 copias de la base y todas las fotos. Las fotos borradas en la aplicación siguen en la copia.
 
 Para restaurar:
 

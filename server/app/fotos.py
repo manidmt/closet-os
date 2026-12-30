@@ -63,6 +63,10 @@ def abrir(ruta: Path) -> Image.Image:
     return im
 
 
+def huella(contenido: bytes) -> str:
+    return hashlib.sha256(contenido).hexdigest()[:32]
+
+
 def guardar(con, contenido: bytes, clase: Clase, procedencia: Procedencia, prenda_id: int | None = None, clave: str | None = None) -> Foto:
     if clave and (fila := con.execute("SELECT * FROM fotos WHERE clave = ?", (clave,)).fetchone()):
         return _foto(con, fila)
@@ -72,7 +76,7 @@ def guardar(con, contenido: bytes, clase: Clase, procedencia: Procedencia, prend
             im.verify()
     except Exception as e:
         raise ValueError("El fichero no es una imagen que se pueda leer") from e
-    fichero = hashlib.sha256(contenido).hexdigest()[:32] + extension
+    fichero = huella(contenido) + extension
     destino = carpeta(con) / "fotos" / fichero
     if not destino.exists():
         destino.parent.mkdir(exist_ok=True)

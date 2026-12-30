@@ -4,7 +4,7 @@ import { pedir, urlFoto, type PrendaVieja } from "../api";
 import { usePrenda, useRefrescar } from "../datos";
 import { bajarFotosDeTienda, haFallado } from "../fotosTienda";
 import { EditorPrenda } from "./EditorPrenda";
-import { PegarFoto } from "./PegarFoto";
+import { FotosPorCopiar } from "./PegarFoto";
 import { Aviso, Cargando, FotoPrenda, Tono } from "./piezas";
 import { SubirFoto } from "./SubirFoto";
 
@@ -57,7 +57,8 @@ export function Borrador({ id, alGuardar }: { id: number; alGuardar: () => void 
         {esperando && <Cargando que="Buscando los datos. Tarda cerca de un minuto y sigue aunque salgas de aquí." />}
         {p.siguiente === "bajar_fotos" && !fallo && <Cargando que="Trayendo las fotos de la tienda…" />}
         {p.aviso && !p.foto_id && <p className="font-semibold text-duda">{p.aviso}</p>}
-        {fallo && !p.foto_id && (seVe ? <PegarFoto prenda={p} /> : <p className="font-semibold text-duda">{p.marca ?? "La tienda"} no me deja traer las fotos. Con una captura o una foto tuya basta.</p>)}
+        {fallo && !p.foto_id && !seVe && <p className="font-semibold text-duda">{p.marca ?? "La tienda"} no me deja traer las fotos. Con una captura o una foto tuya basta.</p>}
+        {fallo && <FotosPorCopiar prenda={p} />}
         {faltaFoto && <div className="flex flex-wrap items-start gap-2.5">{p.enlace_tienda && <a className="sec" href={p.enlace_tienda} target="_blank" rel="noreferrer">Abrir en {p.marca ?? "la tienda"}</a>}<SubirFoto prendaId={id} alSubir={() => void refrescar()} /></div>}
         {!!viejas?.length && <section className="linea"><h2>¿Es alguna de tu lista antigua?</h2><div className="flex flex-wrap gap-2.5">
           {viejas.map((v) => <button key={v.id} className="sec" aria-pressed={vieja === v.id} onClick={() => setVieja(v.id)}>{v.nombre}, {v.usos} {v.usos === 1 ? "uso" : "usos"}</button>)}

@@ -1,3 +1,4 @@
+import dataclasses
 import json
 from pathlib import Path
 
@@ -298,11 +299,55 @@ def test_la_lista_dice_si_la_foto_es_de_ia(ctx, jpg):
     assert prendas.buscar(ctx.con)[0].foto_procedencia == "ia"
 
 
-def test_una_foto_pegada_a_mano_basta_y_no_espera_a_las_demas(ctx):
+def test_una_foto_pegada_se_analiza_ya_y_deja_pegar_las_demas(ctx):
     ctx.ia.fichas["4860/106"] = FICHA
     ctx.ia.analisis["prenda"] = Analisis([VISTA])
     pid = altas.desde_texto(ctx, "4860/106/505").prenda.id
     vaciar(ctx)
-    assert altas.foto_de_tienda(ctx, pid, E1, prenda_sobre_fondo("#43392c"), ultima=True).fotos_pendientes == []
+    foto = prenda_sobre_fondo("#43392c")
+    assert altas.foto_de_tienda(ctx, pid, E1, foto, pegada=True).fotos_pendientes == [[P1, "puesta"]]
     vaciar(ctx)
-    assert altas.situacion(ctx.con, pid).siguiente == "completa" and prendas.obtener(ctx.con, pid).tipo == "pantalón"
+    assert prendas.obtener(ctx.con, pid).tipo == "pantalón"
+    with pytest.raises(ValueError, match="ya la tienes"):  # se ha pegado sin copiar la otra
+        altas.foto_de_tienda(ctx, pid, P1, foto, pegada=True)
+    assert altas.foto_de_tienda(ctx, pid, P1, prenda_sobre_fondo("#463b2e"), pegada=True).fotos_pendientes == []
+    vaciar(ctx)
+    assert altas.situacion(ctx.con, pid).siguiente == "completa" and len(fotos.de_prenda(ctx.con, pid)) == 2
+
+
+def test_el_tono_sale_de_todas_las_fotos(ctx):
+    """Una foto quemada, aunque sea la principal, no decide el color."""
+    ctx.ia.analisis["prenda"] = Analisis([VISTA])
+    pid = altas.desde_texto(ctx, "Pull&Bear 7230/545").prenda.id
+    vaciar(ctx)
+    for hexa in ("#6b6050", "#43392c", "#453b2e"):
+        altas.foto_pegada(ctx, pid, prenda_sobre_fondo(hexa))
+    vaciar(ctx)
+    assert distancia(prendas.obtener(ctx.con, pid).tono_hex, "#453b2e") < 4
+
+
+def test_una_foto_donde_la_ia_mira_otra_prenda_no_cuenta(ctx):
+    pid = altas.desde_texto(ctx, "Pull&Bear 7230/545", datos={"tipo": "camiseta"}).prenda.id
+    vaciar(ctx)
+    ctx.ia.analisis["prenda"] = Analisis([VISTA])  # un pantalón
+    altas.foto_pegada(ctx, pid, prenda_sobre_fondo("#43392c"))
+    otra = altas.foto_pegada(ctx, pid, prenda_sobre_fondo("#c0272d"))
+    vaciar(ctx)
+    assert [f["tono_hex"] is None for f in ctx.con.execute("SELECT tono_hex FROM fotos WHERE prenda_id = ? ORDER BY id", (otra.id,))] == [False, True]
+
+
+def test_buscar_mas_fotos_anade_solo_las_nuevas(ctx):
+    ctx.ia.fichas["4860/106"] = dataclasses.replace(FICHA, fotos=[(P1, "puesta")])
+    ctx.ia.analisis["prenda"] = Analisis([VISTA])
+    pid = altas.desde_texto(ctx, "4860/106/505").prenda.id
+    vaciar(ctx)
+    altas.foto_de_tienda(ctx, pid, P1, hacer_jpg())
+    ctx.ia.fichas["4860/106"] = FICHA
+    altas.pedir_mas_fotos(ctx, pid)
+    vaciar(ctx)
+    assert prendas.obtener(ctx.con, pid).fotos_pendientes == [[E1, "plano"]]
+    altas.pedir_mas_fotos(ctx, pid)  # se puede volver a pedir
+    vaciar(ctx)
+    assert prendas.obtener(ctx.con, pid).fotos_pendientes == [[E1, "plano"]]
+    with pytest.raises(ValueError, match="referencia"):
+        altas.pedir_mas_fotos(ctx, prendas.crear(ctx.con, {"nombre": "x"}, "usuario").id)

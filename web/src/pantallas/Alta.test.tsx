@@ -51,22 +51,21 @@ test("si el navegador tampoco puede con las fotos, ofrece abrir la tienda y subi
   expect(screen.getByText("Sin foto")).toBeVisible();
 });
 
-test("si la tienda deja ver la foto pero no copiarla, la enseña y se puede pegar", async () => {
-  const url = "https://dam.elcorteingles.es/y-00.jpg";
-  const pedidas = servidor({ [`GET ${url}`]: () => { throw new TypeError("Failed to fetch"); }, "GET /api/prendas/9": detalle(9, { nombre: "Jersey", estado: "borrador", marca: "El Corte Inglés", siguiente: "bajar_fotos", fotos_pendientes: [[url, "puesta"], ["https://dam.elcorteingles.es/y-01.jpg", "puesta"]] }), "GET /api/prendas/9/equivalentes": [], "POST /api/prendas/9/foto-tienda": {} });
+test("si la tienda deja ver sus fotos pero no copiarlas, se pegan una a una", async () => {
+  const urls = ["https://dam.elcorteingles.es/y-00.jpg", "https://dam.elcorteingles.es/y-01.jpg", "https://dam.elcorteingles.es/y-02.jpg"];
+  const pedidas = servidor({ ...Object.fromEntries(urls.map((u) => [`GET ${u}`, () => { throw new TypeError("Failed to fetch"); }])), "GET /api/prendas/9": detalle(9, { nombre: "Jersey", estado: "borrador", marca: "El Corte Inglés", siguiente: "bajar_fotos", fotos_pendientes: urls.map((u) => [u, "puesta"]) }), "GET /api/prendas/9/equivalentes": [], "POST /api/prendas/9/foto-tienda": {} });
   const leer = vi.fn().mockResolvedValueOnce([{ types: ["text/html"] }]).mockResolvedValue([{ types: ["text/html", "image/png"], getType: async () => new Blob(["x"], { type: "image/png" }) }]);
   const persona = userEvent.setup();
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { read: leer } });
   abrir("/alta?prenda=9");
-  const foto = await screen.findByRole("img", { name: "Jersey" });
-  expect(foto).toHaveAttribute("src", url);
-  expect(screen.queryByRole("button", { name: "Pegar foto" })).toBeNull();
-  fireEvent.load(foto);
-  const pegar = await screen.findByRole("button", { name: "Pegar foto" });
-  await persona.click(pegar);
+  fireEvent.load(await screen.findByAltText("Foto 1 de la tienda"));
+  fireEvent.error(screen.getByAltText("Foto 3 de la tienda"));
+  expect(await screen.findByText("Quedan 2 fotos por copiar")).toBeVisible();
+  expect(pedidas.filter((p) => p.ruta.startsWith("https://dam"))).toHaveLength(1); // si no deja leer una, no se prueba con las demás
+  await persona.click(screen.getByRole("button", { name: "Pegar foto 2" }));
   expect(await screen.findByText(/No hay ninguna foto copiada/)).toBeVisible();
-  await persona.click(pegar);
-  await waitFor(() => expect(pedidas.find((p) => p.metodo === "POST")?.cuerpo).toMatchObject({ url, ultima: "true" }));
+  await persona.click(screen.getByRole("button", { name: "Pegar foto 2" }));
+  await waitFor(() => expect(pedidas.find((p) => p.metodo === "POST")?.cuerpo).toMatchObject({ url: urls[1], pegada: "true" }));
 });
 
 test("lo que manda el marcador no se guarda hasta pulsar", async () => {

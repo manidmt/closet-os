@@ -25,6 +25,13 @@ def distancia(a: str, b: str) -> float:
     return float(np.linalg.norm(_lab(_rgb(a)) - _lab(_rgb(b))))
 
 
+def combinar(colores: list[str]) -> str:
+    """El color central de varias medidas: una foto con mala luz o en sombra no lo mueve."""
+    labs = [_lab(_rgb(c))[0] for c in colores]
+    centro = np.median(labs, axis=0)
+    return colores[min(range(len(colores)), key=lambda i: float(np.linalg.norm(labs[i] - centro)))]
+
+
 def nombrar(hexa: str, visto: str | None = None, vaquero: bool = False) -> str:
     """El nombre más cercano al color medido. `visto` es el que da la IA mirando la prenda: gana si el color medido lo permite."""
     luz, a, b = _lab(_rgb(hexa))[0]
