@@ -152,7 +152,7 @@ class Codex:
         d = self._preguntar(
             f"Busca en la web la prenda de {ref.marca} con referencia {ref.ref}{f', código de color {ref.color}' if ref.color else ''}{f' (en el pedido pone: {pista})' if pista else ''}. Usa solo la búsqueda web. "
             f"Abre la ficha oficial en {sitio} y copia nombre, URL del producto, composición, precio en euros, descripción y TODAS las URL directas de las fotos del producto{', solo en ese color' if pista else ''}. "
-            "Devuelve únicamente datos vistos en una página que contenga esa referencia. Si no aparece, encontrada=false y lo demás null. No inventes ni deduzcas URL.",
+            "Devuelve únicamente datos vistos en una página que contenga esa referencia. Si no aparece, encontrada=false y lo demás null. No inventes ni deduzcas URL. En composición, solo el texto literal de la ficha, sin comentarios tuyos.",
             FICHA, extra=("-c", 'web_search="live"'), limite=self.limite_largo)
         url, color, fotos = d["url_producto"] or "", ref.color, []
         if not d["encontrada"] or not es_de(url, DOMINIOS[ref.marca]):

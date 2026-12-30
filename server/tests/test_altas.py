@@ -102,6 +102,13 @@ def test_el_color_del_pedido_cede_ante_el_medido(ctx):
     assert p.tono == "caqui oscuro" and p.nombre == PEDIDO["nombre"] and p.tipo == "jersey"
 
 
+def test_corte_y_lana_salen_del_nombre_y_la_composicion(ctx):
+    pid = altas.desde_texto(ctx, "Pull&Bear 7230/545", datos={"nombre": "Camiseta STWD boxy"}).prenda.id
+    p = prendas.obtener(ctx.con, pid)
+    assert (p.corte, p.origenes["corte"]) == ("boxy", "tienda")
+    assert [altas._tejido(c) for c in ("100 % Lambswool", "60% cashmere, 40% algodón", "100% merino")] == ["lana", "cachemira", "lana"]
+
+
 def test_alta_con_datos_malos_no_deja_borrador(ctx):
     with pytest.raises(ValueError, match="fecha_compra"):
         altas.desde_texto(ctx, "Pull&Bear 7232/542", datos={"fecha_compra": "26 nov"})

@@ -47,6 +47,7 @@ def desde_texto(ctx: Contexto, texto: str, forzar: bool = False, datos: dict | N
     if r.prenda and (datos or color):
         with transaccion(ctx.con):
             prendas.actualizar(ctx.con, r.prenda.id, datos, "usuario")
+            prendas.actualizar(ctx.con, r.prenda.id, {"corte": corte_en_texto(datos.get("nombre"))}, "tienda")
             prendas.actualizar(ctx.con, r.prenda.id, {"tono": color}, "foto")
         return situacion(ctx.con, r.prenda.id)
     return r
@@ -194,7 +195,7 @@ def _encolar_analisis(ctx: Contexto, prenda_id: int) -> None:
         trabajos.encolar(ctx.con, "analizar_prenda", {"prenda_id": prenda_id, "foto_id": foto_id}, f"analizar:{prenda_id}:{foto_id}")
 
 
-_FIBRAS = {"algodon": "algodón", "lino": "lino", "lana": "lana", "cachemir": "cachemira", "seda": "seda", "viscosa": "viscosa", "liocel": "lyocell", "lyocell": "lyocell",
+_FIBRAS = {"algodon": "algodón", "lino": "lino", "lana": "lana", "lambswool": "lana", "merino": "lana", "cashmere": "cachemira", "cachemir": "cachemira", "seda": "seda", "viscosa": "viscosa", "liocel": "lyocell", "lyocell": "lyocell",
            "poliester": "poliéster", "poliamida": "nailon", "nailon": "nailon", "nylon": "nailon", "piel": "cuero", "cuero": "cuero"}
 
 
