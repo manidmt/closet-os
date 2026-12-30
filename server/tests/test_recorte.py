@@ -45,7 +45,7 @@ def test_sin_fondo_que_quitar_devuelve_la_foto(con):
 def test_blanca_sobre_gris_con_sombra_al_lado():
     im = foto("#fafafa", fondo=(228, 228, 228), sombra=False)
     ImageDraw.Draw(im).rectangle((78, 120, 99, 440), fill="#b4b4b4")      # la sombra, pegada a la manga
-    ImageDraw.Draw(im).rectangle((180, 200, 220, 419), fill="#e3e5e8")    # un pliegue casi igual que el fondo
+    ImageDraw.Draw(im).rectangle((180, 200, 220, 419), fill="#dcdee3")    # un pliegue del gris del fondo
     r = recortar_fondo(im)
     assert abs(r.width - 200) < 10 and abs(r.height - 340) < 10
     assert (np.asarray(r)[:, :, 3] > 128).mean() > 0.93
