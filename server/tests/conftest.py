@@ -5,7 +5,7 @@ import pillow_heif
 import pytest
 from PIL import Image, ImageDraw
 
-from app import altas, db, fotos  # noqa: F401 (registran HEIC y los trabajos)
+from app import altas, db, fotos, outfits  # noqa: F401 (registran HEIC y los trabajos)
 from app.config import Ajustes
 from app.ia.base import Analisis
 from app.trabajador import Contexto, procesar_uno
@@ -23,9 +23,9 @@ def hacer_jpg(tamano=(300, 400), color="#556b2f", formato="JPEG", exif=None) -> 
     b = io.BytesIO()
     im = Image.new("RGB", tamano, color)
     if formato == "HEIF":  # con caja de rotación, como lo escribe un iPhone
-        pillow_heif.from_pillow(im).save(b, exif=exif.tobytes() if exif else None)
+        pillow_heif.from_pillow(im).save(b, exif=exif.tobytes() if exif is not None else None)
     else:
-        im.save(b, formato, **({"exif": exif} if exif else {}))
+        im.save(b, formato, **({"exif": exif} if exif is not None else {}))
     return b.getvalue()
 
 

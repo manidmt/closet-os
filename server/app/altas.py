@@ -229,15 +229,15 @@ def _medir_tono(ctx: Contexto, prenda_id: int, caja=None) -> None:
     prendas.actualizar(ctx.con, prenda_id, {"tono": tono.nombrar(hexa), "tono_hex": hexa}, "tienda" if mejor.procedencia == "tienda" else "foto")
 
 
-def aplicar_vista(ctx: Contexto, prenda_id: int, v: Vista) -> None:
+def aplicar_vista(con, prenda_id: int, v: Vista) -> None:
     datos = {c: getattr(v, c) for c in ("tipo", "papel", "corte", "largo", "tejido", "grosor", "estampado", "logo", "formalidad", "temporadas")}
-    prendas.actualizar(ctx.con, prenda_id, {c: x for c, x in datos.items() if c not in OPCIONES or x}, "foto")
+    prendas.actualizar(con, prenda_id, {c: x for c, x in datos.items() if c not in OPCIONES or x}, "foto")
 
 
-def poner_nombre(ctx: Contexto, prenda_id: int) -> None:
-    p = prendas.obtener(ctx.con, prenda_id)
+def poner_nombre(con, prenda_id: int) -> None:
+    p = prendas.obtener(con, prenda_id)
     if p.tipo and p.origenes.get("nombre", "foto") == "foto":
-        prendas.actualizar(ctx.con, prenda_id, {"nombre": " ".join(filter(None, (p.tipo.capitalize(), p.corte, p.tono)))}, "foto")
+        prendas.actualizar(con, prenda_id, {"nombre": " ".join(filter(None, (p.tipo.capitalize(), p.corte, p.tono)))}, "foto")
 
 
 def _avisar(ctx: Contexto, prenda_id: int, aviso: str | None) -> None:
@@ -303,9 +303,9 @@ def _analizar_prenda(ctx: Contexto, c: dict) -> None:
     vistas = ctx.ia.analizar(fotos.para_ia(foto, ctx.ajustes.tapar_cara), "prenda").vistas
     with transaccion(ctx.con):
         if vistas:
-            aplicar_vista(ctx, c["prenda_id"], vistas[0])
+            aplicar_vista(ctx.con, c["prenda_id"], vistas[0])
         _medir_tono(ctx, c["prenda_id"], vistas[0].caja if vistas else None)
-        poner_nombre(ctx, c["prenda_id"])
+        poner_nombre(ctx.con, c["prenda_id"])
 
 
 def _analizar_foto(ctx: Contexto, c: dict) -> None:
@@ -324,13 +324,13 @@ def _analizar_foto(ctx: Contexto, c: dict) -> None:
             if not a.vistas:
                 return _avisar(ctx, pid, "La IA no reconoce ninguna prenda en la foto. Puedes rellenar los datos a mano o subir otra.")
             v = a.vistas[0]
-            aplicar_vista(ctx, pid, v)
+            aplicar_vista(ctx.con, pid, v)
             if v.caja:
                 fotos.recortar(ctx.con, foto.id, v.caja, pid, clave=f"recorte:{foto.id}")
                 ctx.con.execute("UPDATE fotos SET prenda_id = NULL WHERE id = ?", (foto.id,))  # la original se conserva, fuera de la ficha
                 _elegir_principal(ctx.con, pid)
             _medir_tono(ctx, pid)
-            poner_nombre(ctx, pid)
+            poner_nombre(ctx.con, pid)
         if ref and (ref.marca == "Zara" or ref.color) and not prendas.obtener(ctx.con, pid).enlace:
             _encolar_referencia(ctx, pid, ref)
 

@@ -3,6 +3,7 @@ import hashlib
 import io
 import sqlite3
 from dataclasses import dataclass
+from datetime import date, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -82,6 +83,26 @@ def guardar(con, contenido: bytes, clase: Clase, procedencia: Procedencia, prend
                 (prenda_id, clase, procedencia, fichero, clave))
     donde, valor = ("clave = ?", clave) if clave else ("id = last_insert_rowid()", None)
     return _foto(con, con.execute(f"SELECT * FROM fotos WHERE {donde}", (valor,) if clave else ()).fetchone())
+
+
+def borrar(con, foto_id: int) -> None:
+    foto = obtener(con, foto_id)
+    con.execute("DELETE FROM fotos WHERE id = ?", (foto_id,))
+    if not con.execute("SELECT 1 FROM fotos WHERE fichero = ?", (foto.ruta.name,)).fetchone():
+        foto.ruta.unlink(missing_ok=True)
+        for derivada in (foto.ruta.parent.parent / "derivadas").glob(f"{foto.ruta.stem}-*"):
+            derivada.unlink(missing_ok=True)
+
+
+def fecha(contenido: bytes) -> date | None:
+    """Cuándo se hizo la foto, según la propia foto."""
+    try:
+        with Image.open(io.BytesIO(contenido)) as im:
+            exif = im.getexif()
+            texto = exif.get_ifd(0x8769).get(0x9003) or exif.get(0x0132)
+        return datetime.strptime(str(texto)[:10], "%Y:%m:%d").date()
+    except Exception:
+        return None
 
 
 def recortar(con, foto_id: int, caja: Caja, prenda_id: int | None, procedencia: Procedencia | None = None, clave: str | None = None) -> Foto:

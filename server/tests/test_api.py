@@ -154,3 +154,15 @@ def test_web_estatica_y_rutas_de_la_app(ctx, tmp_path):
     assert "Closet" in c.get("/").text and "Closet" in c.get("/armario/3").text and c.get("/assets/a.js").text == "1"
     assert c.get("/api/nada").status_code == 404 and c.get("/assets/no.js").status_code == 404
     assert "root:" not in c.get("/..%2f..%2f..%2fetc/passwd").text
+
+
+def test_dia_de_principio_a_fin(cliente, ctx, jpg):
+    p = prendas.crear(ctx.con, {"nombre": "Balloon", "tipo": "pantalón"}, "usuario", estado="activa")
+    enviar = lambda: cliente.post("/api/dias/foto", data={"clave": "d1"}, files={"foto": ("a.jpg", jpg, "image/jpeg")})
+    o = enviar().json()
+    assert o["estado"] == "por_confirmar" and enviar().json()["id"] == o["id"]
+    r = cliente.post(f"/api/dias/{o['id']}/confirmar", json={"decisiones": [{"accion": "mia", "prenda_id": p.id}], "fecha": "2026-12-28", "ocasion": "clase"})
+    assert r.status_code == 200 and (r.json()["fecha"], r.json()["prendas"]) == ("2026-12-28", [p.id])
+    assert len(cliente.get("/api/dias?desde=2026-12-01&hasta=2026-12-31").json()) == 1
+    assert cliente.get(f"/api/dias/{o['id']}").json()["ocasion"] == "clase"
+    assert cliente.delete(f"/api/dias/{o['id']}").status_code == 204 and cliente.get(f"/api/dias/{o['id']}").status_code == 404

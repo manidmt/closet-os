@@ -7,9 +7,10 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Response, UploadFil
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import altas, db, fotos, notion_viejo, prendas, trabajos
+from . import altas, db, fotos, notion_viejo, outfits, prendas, trabajos
 from .config import Ajustes
 from .db import transaccion
+from .outfits import Decision
 from .tiendas.pagina import PaginaCruda
 from .trabajador import Contexto
 from .vocabulario import OPCIONES, TONOS
@@ -45,6 +46,13 @@ class Casas(BaseModel):
 
 class Casa(BaseModel):
     casa: str
+
+
+class Confirmacion(BaseModel):
+    decisiones: list[Decision] = Field(max_length=40)
+    fecha: date | None = None
+    ocasion: str | None = Field(default=None, max_length=100)
+    nota: str | None = Field(default=None, max_length=1000)
 
 
 def leer(foto: UploadFile) -> bytes:
@@ -133,6 +141,27 @@ def crear_rutas(ajustes: Ajustes) -> APIRouter:
     def foto(ctx: Ctx, fid: int, ancho: Literal["320", "960"] = "960"):
         ruta = fotos.miniatura(fotos.obtener(ctx.con, fid), int(ancho))
         return FileResponse(ruta, media_type="image/webp", headers={"Cache-Control": "private, max-age=31536000, immutable"})
+
+    @r.post("/dias/foto")
+    def foto_del_dia(ctx: Ctx, foto: UploadFile, clave: Annotated[str, Form(min_length=1, max_length=100)]):
+        return outfits.recibir_foto(ctx.con, leer(foto), clave, date.today())
+
+    @r.get("/dias")
+    def dias(ctx: Ctx, desde: date, hasta: date):
+        return outfits.historial(ctx.con, desde, hasta)
+
+    @r.get("/dias/{oid}")
+    def ver_dia(ctx: Ctx, oid: int):
+        return outfits.obtener(ctx.con, oid)
+
+    @r.post("/dias/{oid}/confirmar")
+    def confirmar(ctx: Ctx, oid: int, c: Confirmacion):
+        return outfits.confirmar(ctx.con, oid, c.decisiones, c.fecha, c.ocasion, c.nota)
+
+    @r.delete("/dias/{oid}", status_code=204)
+    def borrar_dia(ctx: Ctx, oid: int):
+        outfits.borrar(ctx.con, oid)
+        return Response(status_code=204)
 
     @r.get("/casas")
     def casas(ctx: Ctx):

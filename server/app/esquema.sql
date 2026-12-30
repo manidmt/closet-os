@@ -50,7 +50,8 @@ CREATE TABLE IF NOT EXISTS detecciones (
   candidatas TEXT NOT NULL DEFAULT '[]',
   propuesta_id INTEGER, otro_color_de INTEGER, confianza REAL,
   marcada INTEGER NOT NULL DEFAULT 0,
-  prenda_id INTEGER REFERENCES prendas(id) ON DELETE SET NULL,
+  resuelta INTEGER NOT NULL DEFAULT 0,
+  creada_id INTEGER REFERENCES prendas(id) ON DELETE SET NULL, -- borrador que salió de esta detección
   UNIQUE (outfit_id, orden)
 );
 CREATE TABLE IF NOT EXISTS trabajos (

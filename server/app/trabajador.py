@@ -61,7 +61,7 @@ def bucle(ctx: Contexto) -> None:
 
 
 def main() -> None:
-    from . import altas, config, db  # noqa: F401 (altas registra sus trabajos)
+    from . import altas, config, db, outfits  # noqa: F401 (altas y outfits registran sus trabajos)
     from .ia.codex import Codex
     from .tiendas.pagina import Navegador
 
