@@ -1,0 +1,9 @@
+{
+ "url": "https://www.zara.com/es/es/pantalon-balloon-fit-estructura-p04860106.html",
+ "jsonld": [
+  "{\"@context\": \"https://schema.org/\", \"@type\": \"ProductGroup\", \"name\": \"PANTALÓN BALLOON FIT ESTRUCTURA\", \"url\": \"https://www.zara.com/es/es/pantalon-balloon-fit-estructura-p04860106.html\", \"productGroupID\": \"04860106\", \"brand\": {\"@type\": \"Brand\", \"name\": \"ZARA\"}, \"description\": \"Altura modelo: 188 cm\\n\\nPantalón balloon fit confeccionado en tejido con mezcla de algodón y elasticidad. Bolsillos frontales en costura. Detalle de bolsillos traseros de plastrón con solapa. Cierre frontal con cremallera y botón.\", \"variesBy\": [\"https://schema.org/size\", \"https://schema.org/color\"], \"image\": [\"https://static.zara.net/assets/public/4ce9/3545/64664a349be3/3aea85204090/04514106505-p/04514106505-p.jpg?ts=1795687826328&w=1920\", \"https://static.zara.net/assets/public/8882/14df/d3bb49b6ac1c/6ffe313ec437/04514106505-a1/04514106505-a1.jpg?ts=1795687826192&w=1920\", \"https://static.zara.net/assets/public/a5db/ec3f/bdf84a2fb3f7/0074c3809bf1/04514106505-e1/04514106505-e1.jpg?ts=1798012195874&w=1920\"]}"
+ ],
+ "metas": {},
+ "texto": "POCAS UNIDADES\nPANTALÓN BALLOON FIT ESTRUCTURA\n29,95 EUR\nKhaki\nMarrón\nNegro\n\nKHAKI4860/106/505\n\nAñádelo a la cesta\nAÑADIR\nDescripción\n\nCOMPOSICIÓN, CUIDADOS & ORIGEN\nVER DISPONIBILIDAD EN TIENDA\nENVÍOS, CAMBIOS Y DEVOLUCIONES\nComposición: 98% algodón, 2% elastano",
+ "imagenes": []
+}

@@ -51,3 +51,22 @@ def titulo(texto: str | None) -> str | None:
     """Las tiendas gritan los nombres: «PANTALÓN BALLOON» pasa a «Pantalón balloon»."""
     texto = re.sub(r"\s+", " ", texto or "").strip()
     return (texto.capitalize() if texto.isupper() else texto) or None
+
+
+def leer_referencia(texto: str) -> Referencia | None:
+    if m := re.search(r"(?<![\d/])(\d{4})\s*/\s*(\d{3})(?:\s*/\s*(\d{3}))?(?![\d/])", texto):
+        return Referencia("Zara", f"{m[1]}/{m[2]}", m[3])
+    if m := re.search(r"(?<!\d)0(\d{4})(\d{3})(\d{3})?(?!\d)", texto):  # como sale en la web y en el código de barras
+        return Referencia("Zara", f"{m[1]}/{m[2]}", m[3])
+    if m := re.search(r"(?<!\d)([1-9]\d{3}) ?(\d{4})(?:\s*[-/ ]\s*(\d{2}))?(?!\d)", texto):
+        return Referencia("Mango", m[1] + m[2], m[3])
+    return None
+
+
+_CORTES = [("balloon", r"balloon|globo"), ("parachute", r"parachute|paraca[ií]das"), ("cargo", r"cargo"), ("oversize", r"over ?size[d]?"), ("boxy", r"boxy"),
+           ("ancho", r"wide|ancho|baggy|loose"), ("relajado", r"relaxed|relajado|holgado"), ("slim", r"slim|skinny|ajustado"), ("recto", r"straight|recto"),
+           ("regular", r"regular"), ("cropped", r"cropped")]
+
+
+def corte_en_texto(texto: str | None) -> str | None:
+    return next((c for c, patron in _CORTES if re.search(rf"\b(?:{patron})\b", texto or "", re.I)), None)
