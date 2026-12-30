@@ -2,9 +2,9 @@
 import json
 from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
-from typing import Literal
+from typing import Iterable, Literal
 
-from . import fotos, prendas, tono, trabajos
+from . import fotos, prendas, tiempo, tono, trabajos
 from .altas import aplicar_vista, poner_nombre
 from .db import transaccion
 from .emparejar import candidatas
@@ -75,12 +75,45 @@ def recibir_foto(con, contenido: bytes, clave: str, hoy: date) -> Outfit:
 
 
 def registrar(con, fecha: date, prenda_ids: list[int], confirmado: bool) -> Outfit:
+    """Apunta un día sin foto. Repetir lo mismo no lo apunta dos veces."""
+    if confirmado:
+        _ha_llegado(fecha)
     with transaccion(con):
+        if confirmado:
+            for o in historial(con, fecha, fecha):
+                if o.estado == "puesto" and set(o.prendas) == set(prenda_ids):
+                    return o
+            quitar_plan(con, fecha)
         oid = con.execute("INSERT INTO outfits (fecha, estado, procesado) VALUES (?, 'por_confirmar', 1)", (fecha.isoformat(),)).lastrowid
         _poner_prendas(con, oid, prenda_ids)
         if confirmado:
             con.execute("UPDATE outfits SET estado = 'puesto' WHERE id = ?", (oid,))
     return obtener(con, oid)
+
+
+def _ha_llegado(fecha: date) -> None:
+    if fecha > tiempo.hoy():
+        raise ValueError("Ese día no ha llegado todavía: se puede planificar, pero no apuntar como puesto")
+
+
+def planificar(con, fecha: date, prenda_ids: list[int]) -> Outfit:
+    """Deja decidido un día que está por venir. Hay un plan por día y no cuenta como uso."""
+    if fecha < tiempo.hoy():
+        raise ValueError("Ese día ya ha pasado")
+    with transaccion(con):
+        if con.execute("SELECT 1 FROM outfits WHERE fecha = ? AND estado = 'puesto'", (fecha.isoformat(),)).fetchone():
+            raise ValueError("Ese día ya está apuntado")
+        for pid in prenda_ids:
+            if (p := prendas.obtener(con, pid)).estado != "activa":
+                raise ValueError(f"{p.nombre or 'Esa prenda'} no está en tu armario")
+        plan = con.execute("SELECT id FROM outfits WHERE fecha = ? AND estado = 'planificado'", (fecha.isoformat(),)).fetchone()
+        oid = plan["id"] if plan else con.execute("INSERT INTO outfits (fecha, estado, procesado) VALUES (?, 'planificado', 1)", (fecha.isoformat(),)).lastrowid
+        _poner_prendas(con, oid, prenda_ids)
+    return obtener(con, oid)
+
+
+def quitar_plan(con, fecha: date) -> None:
+    con.execute("DELETE FROM outfits WHERE fecha = ? AND estado = 'planificado'", (fecha.isoformat(),))
 
 
 def borrar(con, outfit_id: int) -> None:
@@ -102,10 +135,11 @@ def _poner_prendas(con, outfit_id: int, ids: list[int]) -> None:
     con.executemany("INSERT INTO outfit_prendas VALUES (?, ?, ?)", [(outfit_id, pid, i) for i, pid in enumerate(ids)])
 
 
-def confirmar(con, outfit_id: int, decisiones: list[Decision], fecha: date | None = None, ocasion: str | None = None, nota: str | None = None) -> Outfit:
-    """Fija lo que llevaba. Se puede repetir para corregir."""
+def confirmar(con, outfit_id: int, decisiones: list[Decision], fecha: date | None = None, ocasion: str | None = None, nota: str | None = None, sustituye: Iterable[int] = ()) -> Outfit:
+    """Fija lo que llevaba. Se puede repetir para corregir. sustituye: lo apuntado ese día sin foto que esto reemplaza."""
     with transaccion(con):
         o = obtener(con, outfit_id)
+        _ha_llegado(fecha or o.fecha)
         elegidas = []
         for d in decisiones:
             fila = None
@@ -124,6 +158,9 @@ def confirmar(con, outfit_id: int, decisiones: list[Decision], fecha: date | Non
         _poner_prendas(con, outfit_id, elegidas)
         con.execute("UPDATE outfits SET estado = 'puesto', fecha = ?, ocasion = ?, nota = ? WHERE id = ?",
                     ((fecha or o.fecha).isoformat(), ocasion if ocasion is not None else o.ocasion, nota if nota is not None else o.nota, outfit_id))
+        dia = fecha or o.fecha
+        quitar_plan(con, dia)
+        con.executemany("DELETE FROM outfits WHERE id = ? AND id != ? AND fecha = ? AND estado = 'puesto' AND foto_id IS NULL", [(i, outfit_id, dia.isoformat()) for i in sustituye])
     return obtener(con, outfit_id)
 
 
