@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type PointerEvent } from "react";
 import { urlRecorte, type Prenda } from "../api";
+import { Silueta } from "./Silueta";
 
 const PASO = 0.66; // radianes entre una prenda y la siguiente
 export const duracionGiro = (turno: number) => (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 900 + turno * 260);
@@ -132,7 +133,7 @@ export function Rueda({ nombre, prendas, valor, turno, tirada, fija, alFijar, al
           return <div key={i} ref={(n) => { nodos.current[i] = n; }} aria-hidden className="absolute inset-0 grid place-items-center opacity-0 will-change-transform">
             {!p ? <span className="dato">Sin abrigo</span>
               : p.foto_outfit_id ? <img src={urlRecorte(p.foto_outfit_id)} alt="" draggable={false} className="recortada absolute inset-0 m-auto max-h-full max-w-[62%] object-contain" />
-              : <span className="dato max-w-[40%] text-center">{p.nombre ?? "Sin foto"}</span>}
+              : <Silueta p={p} className="absolute inset-0 m-auto max-h-full max-w-[42%]" />}
           </div>;
         })}
       </div>

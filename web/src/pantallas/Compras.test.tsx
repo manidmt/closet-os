@@ -114,6 +114,7 @@ test("en la ruleta, con algo que aún no tienes no se puede apuntar el día", as
   abrir("/outfits?p=1-9-3");
   expect(await screen.findByRole("link", { name: "Aún no la tienes: ¿te la compras?" })).toHaveAttribute("href", "/compras?prenda=9");
   expect(screen.queryByRole("button", { name: "Me lo pongo hoy" })).toBeNull();
+  expect(document.querySelector('[role=group] svg[aria-label="Chino oliva"]')).not.toBeNull();   // dibujada: no hay foto que recortar
 });
 
 test("lo que no tienes no gira en la ruleta ni sale en el armario", async () => {

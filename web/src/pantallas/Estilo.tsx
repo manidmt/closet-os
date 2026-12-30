@@ -31,8 +31,9 @@ function EditarPauta({ pauta, nueva, cerrar }: { pauta: Pauta; nueva?: boolean; 
   const deInicio = pauta.nombre === "Old money";
   return (
     <form className="flex max-w-2xl flex-col gap-6" onSubmit={(e: FormEvent) => { e.preventDefault(); guardar.mutate(); }}>
+      {!nueva && <h2 className="!text-[25px] leading-tight">{pauta.nombre}</h2>}
       {nueva && <label className="flex flex-col gap-1"><span className="dato">Nombre</span><input className="campo" value={nombre} maxLength={40} required onChange={(e) => setNombre(e.target.value)} placeholder="Verano, oficina…" /></label>}
-      <label className="flex flex-col gap-1"><span className="dato">En tus palabras</span><textarea className="campo" rows={3} maxLength={1000} value={texto} onChange={(e) => setTexto(e.target.value)} /></label>
+      <label className="flex flex-col gap-1"><span className="dato">En tus palabras</span><textarea className="campo [field-sizing:content]" rows={4} maxLength={1000} value={texto} onChange={(e) => setTexto(e.target.value)} /></label>
       <p className="text-suave">Con esto juzgo cada prenda. Lo que no esté en ninguna lista ni suma ni resta.</p>
       {CAMPOS.map(([c, titulo]) => <fieldset key={c} className="linea"><legend className="sr-only">{titulo}</legend><h2>{titulo}</h2>
         <div className="grid grid-cols-[2rem_1fr] items-baseline gap-x-2 gap-y-3"><span className="font-semibold text-si">Sí</span><Fichas nombre={`${titulo}, sí`} puestas={si[c] ?? []} opciones={opciones(c)} tonos={c === "tono" ? v?.tonos : undefined} cambiar={(l) => setSi({ ...si, [c]: l })} />
