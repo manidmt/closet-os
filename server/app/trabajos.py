@@ -17,9 +17,9 @@ class Trabajo:
     intentos: int
 
 
-def encolar(con, tipo: str, carga: dict, clave: str) -> int:
-    con.execute("INSERT INTO trabajos (tipo, carga, clave) VALUES (?, ?, ?) ON CONFLICT(clave) DO NOTHING",
-                (tipo, json.dumps(carga, ensure_ascii=False), clave))
+def encolar(con, tipo: str, carga: dict, clave: str, cuando: datetime | None = None) -> int:
+    con.execute("INSERT INTO trabajos (tipo, carga, clave, disponible) VALUES (?, ?, ?, ?) ON CONFLICT(clave) DO NOTHING",
+                (tipo, json.dumps(carga, ensure_ascii=False), clave, cuando.isoformat() if cuando else ""))
     return con.execute("SELECT id FROM trabajos WHERE clave = ?", (clave,)).fetchone()["id"]
 
 

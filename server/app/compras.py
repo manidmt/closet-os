@@ -13,7 +13,7 @@ from pathlib import Path
 from statistics import median
 from typing import Iterable, Literal
 
-from . import altas, estilos, prendas
+from . import altas, estilos, fotos, ideas, prendas
 from .altas import ResultadoAlta
 from .db import transaccion
 from .estilo import avisos
@@ -107,6 +107,8 @@ class Hueco:
     cada: int | None
     ejemplos: list[list[int]]
     deseadas: list[int]  # las que ya quiere y lo taparían
+    ideas: list[ideas.Idea]  # productos concretos, si ya se han buscado
+    busqueda: ideas.Busqueda
 
 
 # --- Qué pega con qué ----------------------------------------------------------
@@ -115,6 +117,14 @@ def basicos() -> list[Prenda]:
     """El catálogo de posibles compras."""
     filas = json.loads(Path(__file__).with_name("basicos.json").read_text())
     return [_posible(-i, **f) for i, f in enumerate(filas, 1)]
+
+
+def posible(con, nombre: str) -> Prenda:
+    """Una compra posible por su nombre: del catálogo o de lo que pide una pauta."""
+    de_pautas = (_de_la_pauta(tipo, pauta) for pauta in estilos.listar(con) for tipo in pauta.si.get("tipo", []))
+    if p := next((x for x in (*basicos(), *de_pautas) if x.nombre == nombre), None):
+        return p
+    raise LookupError(f"No sé qué es «{nombre}»")
 
 
 def _posible(id: int, tipo: str, tono: str, **datos) -> Prenda:
@@ -330,8 +340,14 @@ def _tienes(armario: Armario, papel: str) -> str:
     return f"{n} {ZONA[papel][n != 1]}"
 
 
+def _mias(con) -> list[Prenda]:
+    """Su ropa. La casa solo se queda puesta si es otra: es lo único que hay que contarle."""
+    aqui = prendas.casa_actual(con)
+    return [replace(p, casa=None) if p.casa == aqui else p for p in prendas.buscar(con)]
+
+
 def _nombres(lista: list[Prenda]) -> str:
-    textos = [f"«{p.nombre or p.tipo}»" + (f", en casa de {p.casa}" if p.casa in ("Pueblo", "Playa") else "") for p in lista]
+    textos = [f"«{p.nombre or p.tipo}»" + (f" (en «{p.casa}»)" if p.casa else "") for p in lista]
     return textos[0] if len(textos) == 1 else f"{', '.join(textos[:-1])} y {textos[-1]}"
 
 
@@ -390,7 +406,7 @@ def si_fuera(armario: Armario) -> list[SiFuera]:
 
 def veredicto(con, prenda_id: int, hoy: date) -> Veredicto:
     p = prendas.obtener(con, prenda_id)
-    mias = [m for m in prendas.buscar(con) if m.id != p.id]
+    mias = [m for m in _mias(con) if m.id != p.id]
     armario = Armario(mias)
     faltan = [d for d in ("tipo", "tono") if not getattr(p, d) and not (d == "tono" and p.tono_hex)]
     supuesto = None if p.papel else adivinar_tipo(p)
@@ -498,7 +514,7 @@ def _siguiente(epoca: str) -> str:
 
 def huecos(con, hoy: date) -> list[Hueco]:
     """Las compras que más se usarían, por orden: cada una cuenta con que ya se tiene la anterior."""
-    armario = real = Armario(prendas.buscar(con))
+    armario = real = Armario(_mias(con))
     if not real.prendas:
         return []
     ahora = estacion(hoy)
@@ -536,12 +552,12 @@ class QueFalta:
 
 def que_falta(con, hoy: date) -> QueFalta:
     ahora = estacion(hoy)
-    return QueFalta(huecos(con, hoy), [x for x in si_fuera(Armario(prendas.buscar(con))) if x.valor == "no"], [ahora, _siguiente(ahora)])
+    return QueFalta(huecos(con, hoy), [x for x in si_fuera(Armario(_mias(con))) if x.valor == "no"], [ahora, _siguiente(ahora)])
 
 
 def _hueco(con, armario: Armario, b: Prenda, zona: str, porque: str, cada: int | None, parejas: Counter, puestas: Counter, hoy: date) -> Hueco:
     deseadas = [d.id for d in prendas.buscar(con, estado="deseada", papel=b.papel) if _parentesco(b, d) >= .8 and parecido(b, d) > .6]
-    return Hueco(b, zona, porque, cada, ejemplos(armario, b, parejas, estacion(hoy), puestas), deseadas)
+    return Hueco(b, zona, porque, cada, ejemplos(armario, b, parejas, estacion(hoy), puestas), deseadas, ideas.de(con, b.nombre), ideas.busqueda(con, b.nombre, hoy))
 
 
 def _porque(real: Armario, b: Prenda) -> tuple[str, str]:
@@ -573,7 +589,7 @@ class MiEstilo:
 def mi_estilo(con, nombre: str, hoy: date) -> MiEstilo:
     """Qué tiene ya de ese estilo, por qué, y qué piezas de la pauta le faltan."""
     pauta = estilos.obtener(con, nombre)
-    real = Armario(prendas.buscar(con))
+    real = Armario(_mias(con))
     orden = {"encaja": 0, "a medias": 1, "no": 2}
     tienes = sorted((DelArmario(e.nivel, e.a_favor, e.en_contra, e.sin_saber, p.id) for p in colocadas(real.prendas) for e in [estilos.evaluar(p, pauta)]), key=lambda x: orden[x.nivel])
     ya = {p.tipo for p in real.prendas for x in tienes if x.id == p.id and x.nivel == "encaja"}
@@ -629,6 +645,18 @@ def desear_alta(ctx: Contexto, r: ResultadoAlta) -> ResultadoAlta:
     if r.prenda and r.prenda.estado == "borrador":
         r.prenda = desear(ctx, r.prenda.id)
     return r
+
+
+def desear_idea(ctx: Contexto, idea_id: int) -> ResultadoAlta:
+    i = ideas.obtener(ctx.con, idea_id)
+    if i.enlace and (iguales := altas.con_enlace(ctx, i.enlace)):
+        return next((altas.situacion(ctx.con, p.id) for p in iguales if p.estado == "deseada"), ResultadoAlta(None, "completa", iguales))
+    if not i.foto_id:
+        if not i.enlace:
+            raise ValueError("De esta no tengo ni enlace ni foto. Haz una captura y súbela.")
+        return desear_alta(ctx, altas.desde_texto(ctx, i.enlace))
+    foto = fotos.obtener(ctx.con, i.foto_id)
+    return desear_alta(ctx, altas.desde_producto(ctx, {"nombre": i.nombre, "marca": i.marca or i.tienda, "precio": i.precio, "enlace": i.enlace}, foto.clase, foto.ruta.read_bytes()))
 
 
 def comprada(ctx: Contexto, prenda_id: int, hoy: date) -> Prenda:

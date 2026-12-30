@@ -57,7 +57,7 @@ def test_por_referencia_distingue_color(con):
 
 
 def test_casa_actual(con):
-    assert prendas.casas(con) == ["Pueblo", "Playa", "Madrid"]
+    assert prendas.casas(con) == ["Madrid", "Pueblo", "Playa"]
     prendas.fijar_casa_actual(con, "Playa")
     assert prendas.casa_actual(con) == "Playa"
     with pytest.raises(ValueError):

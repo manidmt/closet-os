@@ -126,10 +126,11 @@ def crear_servidor(ajustes: Ajustes) -> MCPServer:
 
     @s.tool(annotations=LEE)
     def que_me_falta() -> dict:
-        """Las compras que más usaría con la ropa que tiene, por orden, y las zonas donde ya va servido. Sale de un catálogo de básicos: no son productos de ninguna tienda."""
+        """Las compras que más usaría con la ropa que tiene, por orden, y las zonas donde ya va servido. Sale de un catálogo de básicos; `productos` son ideas concretas de tiendas, si se han buscado desde la aplicación."""
         with abierta() as con:
             q = compras.que_falta(con, date.today())
-        return {"huecos": [{"prenda": h.prenda.nombre, "zona": h.zona, "porque": h.porque, "cada": h.cada, "deseadas": h.deseadas} for h in q.huecos], "servido": [asdict(x) for x in q.servido], "epocas": q.epocas}
+        return {"huecos": [{"prenda": h.prenda.nombre, "zona": h.zona, "porque": h.porque, "cada": h.cada, "deseadas": h.deseadas,
+                            "productos": [{"nombre": i.nombre, "marca": i.marca, "tienda": i.tienda, "precio": i.precio, "enlace": i.enlace, "visto": i.vista} for i in h.ideas]} for h in q.huecos], "servido": [asdict(x) for x in q.servido], "epocas": q.epocas}
 
     @s.tool(annotations=LEE)
     def ver_estilo(nombre: str = "Old money") -> dict:

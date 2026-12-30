@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Espera a que exista la aplicación de Cloudflare Access, copia su código (aud) en .env y reinicia la web.
-# Uso: activar-acceso.sh [dominio] [minutos de espera]
+# Uso: activar-acceso.sh <dominio> [minutos de espera]
 set -euo pipefail
-dominio="${1:-closet.example.com}"; fin=$((SECONDS + ${2:-110} * 60))
+dominio="${1:?Falta el dominio}"; fin=$((SECONDS + ${2:-110} * 60))
 env="$(cd "$(dirname "$0")/.." && pwd)/.env"
 equipo="$(sed -n 's/^CLOSET_CF_DOMINIO=//p' "$env")"
 while [ $SECONDS -lt $fin ]; do

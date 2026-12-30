@@ -1,13 +1,17 @@
 import io
+import os
+from dataclasses import replace
 from datetime import date, datetime
 
 import pillow_heif
 import pytest
 from PIL import Image, ImageDraw
 
-from app import altas, db, fotos, outfits, sugerencias  # noqa: F401 (registran HEIC y los trabajos)
+os.environ["CLOSET_CASAS"] = "Madrid, Pueblo, Playa"  # antes de abrir ninguna base
+
+from app import altas, db, fotos, ideas, outfits, sugerencias  # noqa: F401 (registran HEIC y los trabajos)
 from app.config import Ajustes
-from app.ia.base import Analisis
+from app.ia.base import Analisis, Mirado
 from app.trabajador import Contexto, procesar_uno
 
 
@@ -53,6 +57,8 @@ class IAFalsa:
         self.fichas = {}            # referencia -> FichaTienda
         self.veredictos = []
         self.propuestas = []
+        self.productos = []
+        self.miradas = None         # None: todo encaja y está solo
         self.llamadas = []
         self.error = None
 
@@ -80,6 +86,14 @@ class IAFalsa:
     def buscar_ficha(self, ref, pista=None):
         self._apuntar("ficha", ref.ref, ref.color, *([pista] if pista else []))
         return self.fichas.get(ref.ref)
+
+    def buscar_productos(self, que, marcas, evitar):
+        self._apuntar("productos", que, marcas, evitar)
+        return [replace(p) for p in self.productos]
+
+    def mirar_productos(self, hoja, que, cuantos):
+        self._apuntar("mirar", que, cuantos)
+        return [Mirado(n, *((True, True) if self.miradas is None else self.miradas[n - 1])) for n in range(1, cuantos + 1)]
 
 
 @pytest.fixture

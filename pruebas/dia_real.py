@@ -9,7 +9,7 @@ D=Path(sys.argv[1]); dia=Path(sys.argv[2])
 aj=dataclasses.replace(config.cargar(),datos=D,tapar_cara=True,automarcar=True)
 ctx=Contexto(db.conectar(aj.base),aj,Codex())
 for a in sys.argv[3:]:
-    ruta,tipo=a.split(':'); p=prendas.crear(ctx.con,{'nombre':Path(ruta).stem,'tipo':tipo,'casa':'Madrid'},'usuario',estado='activa')
+    ruta,tipo=a.split(':'); p=prendas.crear(ctx.con,{'nombre':Path(ruta).stem,'tipo':tipo},'usuario',estado='activa')
     f=fotos.guardar(ctx.con,Path(ruta).read_bytes(),'puesta','tienda',p.id); prendas.anotar(ctx.con,p.id,{'foto_id':f.id}); altas._medir_tono(ctx,p.id)
 t=time.time(); o=outfits.recibir_foto(ctx.con,dia.read_bytes(),'k',date.today())
 while procesar_uno(ctx,datetime.now()): pass

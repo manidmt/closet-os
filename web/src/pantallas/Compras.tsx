@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { pedir, type Prenda, type PrendaDetalle, type ResultadoAlta } from "../api";
 import type { Mapa } from "../componentes/Conjunto";
 import { EditorPrenda } from "../componentes/EditorPrenda";
@@ -9,7 +9,7 @@ import { Aviso, Cabecera, Cargando, FotoPrenda, Rejilla, Tono } from "../compone
 import { Ejemplos, Propuesta } from "../componentes/Propuesta";
 import { Silueta } from "../componentes/Silueta";
 import { SubirFoto } from "../componentes/SubirFoto";
-import { deCada, EN_ZONA, useDeseadas, useQueFalta, useVeredicto, type Hueco, type SiFuera, type Valor, type Veredicto } from "../compras";
+import { deCada, EN_ZONA, useDeseadas, usePedirIdeas, useQueFalta, useVeredicto, type Hueco, type SiFuera, type Valor, type Veredicto } from "../compras";
 import { mayuscula, usePrenda, usePrendas, useRefrescar, useTraerFotos } from "../datos";
 import { Estilo } from "./Estilo";
 
@@ -32,14 +32,22 @@ const SERVIDO = { abajo: "pantalones", calzado: "calzado", arriba: "la parte de 
 function Falta({ mapa }: { mapa: Mapa }) {
   const { data, error } = useQueFalta();
   const todo = useMemo(() => conPosibles(mapa, data?.huecos ?? []), [mapa, data]);
+  const { mutate: buscar } = usePedirIdeas();
+  const pedidas = useRef(new Set<string>());  // una vez cada una: si falla, que no insista solo
+  useEffect(() => {
+    const para = (data?.huecos ?? []).filter((h) => h.busqueda === "sin_buscar").map((h) => h.prenda.nombre!).filter((n) => !pedidas.current.has(n));
+    if (!para.length) return;
+    para.forEach((n) => pedidas.current.add(n));
+    buscar({ para });
+  }, [data, buscar]);
   if (!data) return error ? <Aviso error={error} /> : <Cargando que="Mirando tu armario…" />;
   if (![...mapa.values()].some((p) => p.estado === "activa")) return <p>Todavía no hay ropa con la que calcularlo. <Link to="/alta" search={{}} className="underline">Añade la primera prenda</Link></p>;
   const zonas = [...new Set(data.huecos.map((h) => h.prenda.papel!))];
   return <>
-    <p className="max-w-xl text-suave">{data.huecos.length ? `Lo que más te pondrías, por orden, contando ${lista(data.epocas)}. Son ideas, no productos de una tienda.` : "Con lo que tienes vas bien: nada de lo que se me ocurre saldría una vez por semana."}</p>
+    <p className="max-w-xl text-suave">{data.huecos.length ? `Lo que más te pondrías, por orden, contando ${lista(data.epocas)}. Toca un producto para verlo con tu ropa.` : "Con lo que tienes vas bien: nada de lo que se me ocurre saldría una vez por semana."}</p>
     {zonas.map((z) => { const suyos = data.huecos.filter((h) => h.prenda.papel === z); return (
       <section key={z} className="linea !gap-6"><div><h2 className="!text-lg">{TITULO[z]}</h2><p className="max-w-xl">{suyos[0].zona}</p></div>
-        <ul className="flex flex-col gap-8">{suyos.map((h) => <Propuesta key={h.prenda.id} h={h} mapa={todo} />)}</ul></section>); })}
+        <ul className="flex flex-col gap-10">{suyos.map((h) => <Propuesta key={h.prenda.id} h={h} mapa={todo} />)}</ul></section>); })}
     {data.servido.map((s) => <section key={s.papel} className="linea"><h2 className="!text-lg">De {SERVIDO[s.papel]} vas servido</h2><p className="max-w-xl">Tienes {s.tienes}: una más saldría {deCada(s.cada)}.</p></section>)}
     <Link to="/compras" search={{}} className="sec self-start">Tengo algo visto: ¿me lo compro?</Link>
   </>;

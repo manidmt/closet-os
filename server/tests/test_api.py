@@ -129,10 +129,10 @@ def test_equivalentes_y_heredar(cliente, ctx, tmp_path):
 
 
 def test_casas_y_vocabulario(cliente):
-    assert cliente.get("/api/casas").json() == {"casas": ["Pueblo", "Playa", "Madrid"], "actual": "Madrid"}
+    assert cliente.get("/api/casas").json() == {"casas": ["Madrid", "Pueblo", "Playa"], "actual": "Madrid"}
     assert cliente.put("/api/casas/actual", json={"casa": "Pueblo"}).json()["actual"] == "Pueblo"
-    r = cliente.put("/api/casas", json={"casas": [["Pueblo", "Mamá"], ["Playa", "Playa"], ["Madrid", "Madrid"], [None, "Playa"]]})
-    assert r.json() == {"casas": ["Mamá", "Playa", "Madrid", "Playa"], "actual": "Mamá"}
+    r = cliente.put("/api/casas", json={"casas": [["Pueblo", "Campo"], ["Playa", "Playa"], ["Madrid", "Madrid"], [None, "Nueva"]]})
+    assert r.json() == {"casas": ["Campo", "Playa", "Madrid", "Nueva"], "actual": "Campo"}
     v = cliente.get("/api/vocabulario").json()
     assert "balloon" in v["corte"] and v["tonos"]["crudo"]
 

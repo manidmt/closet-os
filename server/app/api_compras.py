@@ -5,7 +5,7 @@ from typing import Annotated, Any, Callable, Literal
 from fastapi import APIRouter, Form, Response, UploadFile
 from pydantic import BaseModel, Field
 
-from . import altas, compras, estilos, fotos
+from . import altas, compras, estilos, fotos, ideas
 from .tiendas.pagina import PaginaCruda
 
 
@@ -13,6 +13,11 @@ class Reglas(BaseModel):
     texto: str = Field(default="", max_length=1000)
     si: dict[str, list[str]] = {}
     no: dict[str, list[str]] = {}
+
+
+class PideIdeas(BaseModel):
+    para: str = Field(max_length=200)
+    otras: bool = False
 
 
 def rutas(Ctx: Any, Alta: Any, Pagina: Any, leer: Callable[[UploadFile], bytes]) -> APIRouter:
@@ -38,6 +43,14 @@ def rutas(Ctx: Any, Alta: Any, Pagina: Any, leer: Callable[[UploadFile], bytes])
     def mirar_foto(ctx: Ctx, foto: UploadFile, modo: Annotated[Literal["prenda", "etiqueta", "captura"], Form()], clave: Annotated[str, Form(min_length=1, max_length=100)]):
         f = fotos.guardar(ctx.con, leer(foto), "etiqueta" if modo == "etiqueta" else "puesta", "tienda" if modo == "captura" else "mia", clave=clave)
         return compras.desear_alta(ctx, altas.desde_foto(ctx, f.id, modo))
+
+    @r.post("/compras/ideas")
+    def buscar_ideas(ctx: Ctx, x: PideIdeas):
+        return {"busqueda": ideas.pedir(ctx.con, compras.posible(ctx.con, x.para), date.today(), x.otras)}
+
+    @r.post("/compras/ideas/{iid}/desear")
+    def desear_idea(ctx: Ctx, iid: int):
+        return compras.desear_idea(ctx, iid)
 
     @r.get("/compras/{pid}")
     def veredicto(ctx: Ctx, pid: int):

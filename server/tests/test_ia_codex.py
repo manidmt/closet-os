@@ -200,3 +200,17 @@ def test_un_look_admite_ropa_que_yo_no_llevaria_y_cuenta_personas(codex_falso):
     codex_falso.responde({**ANALISIS, "prendas": [{**VISTA, "tipo": "falda"}]})  # en mi foto del día no vale
     with pytest.raises(FalloIA):
         codex_falso.ia.analizar(codex_falso.ruta, "dia")
+
+
+def test_productos_busca_en_la_web_y_no_repite(codex_falso):
+    p = {"nombre": "Mocasín Finero", "marca": "Bexley", "tienda": "Bexley", "precio": 99, "url": "https://www.bexley.com/x.html", "imagen": None, "porque": "Suela de cuero."}
+    codex_falso.responde({"productos": [p]})
+    r, = codex_falso.ia.buscar_productos("Mocasines de ante marrones", ["Mango"], ["https://ya.com/visto"])
+    texto = " ".join(codex_falso.args())
+    assert r.tienda == "Bexley" and r.precio == 99 and 'web_search="live"' in texto and "https://ya.com/visto" in texto and "Mango" in texto
+
+
+def test_mirar_productos(codex_falso):
+    codex_falso.responde({"fotos": [{"numero": 1, "encaja": True, "sola": False}]})
+    m, = codex_falso.ia.mirar_productos(codex_falso.ruta, "Mocasines", 1)
+    assert m.encaja and not m.sola and "-i" in codex_falso.args()

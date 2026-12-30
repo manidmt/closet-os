@@ -113,6 +113,17 @@ def _precio(producto: dict, p: PaginaCruda) -> float | None:
     return _numero(m[1]) if m else None
 
 
+def agotada(p: PaginaCruda) -> bool:
+    """Solo si la propia página dice que no queda ninguna talla."""
+    estados = re.findall(r'"availability"\s*:\s*"[^"]*?(\w+)"', "\n".join(p.jsonld))
+    return bool(estados) and not {"InStock", "LimitedAvailability", "PreOrder", "PreSale", "BackOrder", "OnlineOnly", "InStoreOnly"} & set(estados)
+
+
+def precio_a_la_vista(precio: float, texto: str) -> bool:
+    entero, _, centimos = f"{precio:.2f}".partition(".")
+    return bool(re.search(rf"(?<![\d.,]){entero}{'(?:[.,]00)?' if centimos == '00' else f'[.,]{centimos}'}(?![\d]|[.,]\d)", texto))
+
+
 def interpretar(p: PaginaCruda) -> FichaTienda:
     prod, metas = _producto(p.jsonld), p.metas
     nombre = _texto(prod.get("name")) or metas.get("itemprop:name") or metas.get("og:title")

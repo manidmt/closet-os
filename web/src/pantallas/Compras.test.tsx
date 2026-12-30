@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
-import type { Hueco, MiEstilo, Pauta, Veredicto } from "../compras";
+import type { Hueco, Idea, MiEstilo, Pauta, Veredicto } from "../compras";
 import { abrir, detalle, prenda, respuesta, servidor, VOCABULARIO } from "../prueba/util";
 
 const ROPA = [prenda(1, { nombre: "Jersey gris", papel: "arriba", tipo: "jersey" }), prenda(2, { nombre: "Vaquero", papel: "abajo" }), prenda(3, { nombre: "Botas", papel: "calzado" })];
@@ -11,7 +11,7 @@ const veredicto = (d: Partial<Veredicto> = {}): Veredicto => ({
   valor: "si", titulo: "Sí, te vendría bien", frase: "Le tocaría salir uno de cada 5 días.", motivos: [], cada: 5, abre: 54, pega: [{ papel: "arriba", pegan: [1], total: 1 }], no_pega: [], parecidas: [], rescata: [], ejemplos: [[1, 9, 3]], estilo: [], faltan: [], si_fuera: [], ...d });
 const pendiente = veredicto({ valor: "pendiente", titulo: "Todavía no sé qué es", frase: "En cuanto lo sepa te digo si te hace falta.", cada: null, abre: null, pega: [], ejemplos: [], faltan: ["tipo"],
   si_fuera: [{ papel: "abajo", tienes: 4, cada: 6, valor: "si" }, { papel: "arriba", tienes: 19, cada: 13, valor: "no" }] });
-const hueco = (id: number, d: Partial<Hueco> = {}): Hueco => ({ prenda: prenda(id, { nombre: "Mocasines marrones", tipo: "mocasines", papel: "calzado", tono_hex: "#7a4e2a" }), zona: "Tienes 4 pares de calzado para 19 partes de arriba.", porque: "No tienes mocasines.", cada: 4, ejemplos: [[1, 2, id]], deseadas: [], ...d });
+const hueco = (id: number, d: Partial<Hueco> = {}): Hueco => ({ prenda: prenda(id, { nombre: "Mocasines marrones", tipo: "mocasines", papel: "calzado", tono_hex: "#7a4e2a" }), zona: "Tienes 4 pares de calzado para 19 partes de arriba.", porque: "No tienes mocasines.", cada: 4, ejemplos: [[1, 2, id]], deseadas: [], ideas: [], busqueda: "listo", ...d });
 const old: Pauta = { nombre: "Old money", texto: "Ropa clásica", si: { tipo: ["jersey"] }, no: { tipo: ["pantalón"] }, propuesta: true };
 const estilo = (pauta: Pauta): MiEstilo => ({ pauta, tienes: [{ id: 1, nivel: "encaja", a_favor: ["jersey"], en_contra: [], sin_saber: [] }, { id: 2, nivel: "no", a_favor: [], en_contra: ["vaquero"], sin_saber: [] }], falta: [hueco(-7)] });
 
@@ -125,4 +125,51 @@ test("lo que no tienes no gira en la ruleta ni sale en el armario", async () => 
   await router.navigate({ to: "/armario", search: {} });
   expect(await screen.findByText("Jersey gris")).toBeVisible();
   expect(screen.queryByText("Chino oliva")).toBeNull();
+});
+
+const idea = (id: number, d: Partial<Idea> = {}): Idea => ({ id, nombre: `Mocasín ${id}`, marca: null, tienda: `Tienda ${id}`, precio: 99, enlace: `https://tienda${id}.com/x`, imagen: null, foto_id: 50 + id, sola: true, comprobada: true, porque: "Suela de goma.", vista: "2026-12-30", ...d });
+const falta = (h: Hueco) => ({ huecos: [h], servido: [], epocas: ["invierno"] });
+
+test("lo que falta sale con productos de verdad: tocar uno lo pone en los outfits y se puede ir a la tienda", async () => {
+  servidor({ "GET /api/prendas": ROPA, "GET /api/compras/huecos": falta(hueco(-1, { ideas: [idea(1, { precio: 59.95, sola: false }), idea(2), idea(3, { precio: 129, marca: "Bexley" })] })) });
+  abrir("/compras?ver=falta");
+  const lista = within(await screen.findByRole("list", { name: "Productos: Mocasines marrones" }));
+  expect(lista.getAllByRole("button").map((b) => b.textContent)).toEqual(["59,95 €Tienda 1", "99 €Tienda 2", "129 €Bexley, en Tienda 3"]);
+  expect(lista.getByRole("button", { name: /Tienda 2/ })).toHaveAttribute("aria-pressed", "true");   // la primera que se puede dibujar
+  const dibujado = () => [...document.querySelectorAll("img.recortada")].map((i) => i.getAttribute("src"));
+  expect(dibujado()).toEqual(["/api/fotos/52/recorte"]);
+  await userEvent.click(lista.getByRole("button", { name: /Tienda 3/ }));
+  expect(dibujado()).toEqual(["/api/fotos/53/recorte"]);
+  expect(screen.getByRole("link", { name: "Ver en Tienda 3" })).toHaveAttribute("href", "https://tienda3.com/x");
+  await userEvent.click(lista.getByRole("button", { name: /Tienda 1/ }));
+  expect(dibujado()).toEqual(["/api/fotos/52/recorte"]);   // la 1 lleva modelo: en los outfits va otra, y se dice
+  expect(screen.getByText(/Dibujado con el de Tienda 2/)).toBeVisible();
+  expect(screen.getByText(/Precios vistos el 30 dic 2026/)).toBeVisible();
+});
+
+test("la primera vez los busca sin pedirlo, una sola vez", async () => {
+  let estado: Hueco["busqueda"] = "sin_buscar";
+  const pedidas = servidor({ "GET /api/prendas": ROPA, "GET /api/compras/huecos": () => falta(hueco(-1, { busqueda: estado })), "POST /api/compras/ideas": () => { estado = "buscando"; return { busqueda: estado }; } });
+  abrir("/compras?ver=falta");
+  expect(await screen.findByText(/Buscando productos en tiendas/)).toBeVisible();
+  await waitFor(() => expect(pedidas.filter((p) => p.ruta === "/api/compras/huecos").length).toBeGreaterThan(1));
+  expect(pedidas.filter((p) => p.metodo === "POST").map((p) => p.cuerpo)).toEqual([{ para: "Mocasines marrones", otras: false }]);
+  expect(screen.queryByText("Con tu ropa")).toBeNull();   // ni dibujos mientras tanto
+});
+
+test("si falla al pedirlos no insiste solo, y deja repetir", async () => {
+  const pedidas = servidor({ "GET /api/prendas": ROPA, "GET /api/compras/huecos": falta(hueco(-1, { busqueda: "fallo" })), "POST /api/compras/ideas": { busqueda: "buscando" } });
+  abrir("/compras?ver=falta");
+  expect(await screen.findByText(/La búsqueda ha fallado/)).toBeVisible();
+  expect(pedidas.some((p) => p.metodo === "POST")).toBe(false);
+  await userEvent.click(screen.getByRole("button", { name: "Buscar otra vez" }));
+  await waitFor(() => expect(pedidas.find((p) => p.metodo === "POST")?.cuerpo).toEqual({ para: "Mocasines marrones", otras: true }));
+});
+
+test("de una idea al veredicto, y lo que no se ha podido comprobar se dice", async () => {
+  servidor({ "GET /api/prendas": ROPA, "GET /api/compras/huecos": falta(hueco(-1, { ideas: [idea(2, { comprobada: false })] })), "POST /api/compras/ideas/2/desear": { ...vacio, prenda: prenda(9, CHINO) }, "GET /api/prendas/9": detalle(9, CHINO), "GET /api/compras/9": veredicto() });
+  const router = abrir("/compras?ver=falta");
+  expect(await screen.findByText(/Tienda 2 no me deja abrir la ficha/)).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "¿Me lo compro?" }));
+  await waitFor(() => expect(router.state.location.search).toEqual({ prenda: 9 }));
 });

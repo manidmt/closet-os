@@ -118,3 +118,13 @@ CREATE TABLE IF NOT EXISTS pautas (
   nombre TEXT PRIMARY KEY, texto TEXT NOT NULL DEFAULT '',
   reglas TEXT NOT NULL -- {"si": {"tono": [...], ...}, "no": {...}}
 );
+-- Productos de tiendas para lo que falta: `para` es el nombre de la compra posible
+CREATE TABLE IF NOT EXISTS ideas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, -- un número borrado no vuelve: la pantalla puede tener abiertas las de antes
+  para TEXT NOT NULL,
+  nombre TEXT NOT NULL, marca TEXT, tienda TEXT NOT NULL, precio REAL, enlace TEXT, imagen TEXT,
+  foto_id INTEGER REFERENCES fotos(id),
+  sola INTEGER NOT NULL DEFAULT 0, comprobada INTEGER NOT NULL DEFAULT 0,
+  porque TEXT NOT NULL DEFAULT '', vista TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ideas_para ON ideas(para);

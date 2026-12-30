@@ -86,7 +86,7 @@ def test_tambien_vale_un_no_en_lo_que_escasea(con, armario, alta):
 
 def test_mira_en_todas_las_casas_y_dice_en_cual_esta(con, armario, alta):
     prendas.actualizar(con, armario["negro"], {"casa": "Pueblo"}, "usuario")
-    assert "en casa de Pueblo" in ver(con, alta("Pantalón negro", "pantalón", "negro", "deseada")).frase
+    assert "«Pantalón Nicco» (en «Pueblo»)" in ver(con, alta("Pantalón negro", "pantalón", "negro", "deseada")).frase
 
 
 def test_mismo_color_con_otro_corte_o_con_dibujo_se_parece_pero_no_es_igual(con, armario, alta):

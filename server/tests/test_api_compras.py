@@ -71,3 +71,18 @@ def test_huecos_y_estilos(cliente):
     assert cliente.delete("/api/estilos/Old money").status_code == 204
     assert cliente.get("/api/estilos").json()[0]["propuesta"] is True
     assert cliente.get("/api/estilos/nada").status_code == 404
+
+
+def test_ideas_desde_la_pantalla(cliente, ctx):
+    from app import fotos
+    h = cliente.get("/api/compras/huecos").json()["huecos"][0]
+    assert h["busqueda"] == "sin_buscar" and h["ideas"] == []
+    nombre = h["prenda"]["nombre"]
+    assert cliente.post("/api/compras/ideas", json={"para": nombre}).json() == {"busqueda": "buscando"}
+    assert cliente.get("/api/compras/huecos").json()["huecos"][0]["busqueda"] == "buscando"
+    assert cliente.post("/api/compras/ideas", json={"para": "Traje de luces"}).status_code == 404
+    f = fotos.guardar(ctx.con, hacer_jpg(), "plano", "tienda")
+    iid = ctx.con.execute("INSERT INTO ideas (para, nombre, tienda, precio, foto_id, vista) VALUES (?, 'Finero', 'Bexley', 99, ?, '2100-01-01')", (nombre, f.id)).lastrowid
+    assert cliente.get("/api/compras/huecos").json()["huecos"][0]["ideas"][0]["tienda"] == "Bexley"
+    assert cliente.post(f"/api/compras/ideas/{iid}/desear").json()["prenda"]["estado"] == "deseada"
+    assert cliente.post("/api/compras/ideas/999/desear").status_code == 404

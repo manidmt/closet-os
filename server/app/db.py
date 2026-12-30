@@ -3,9 +3,10 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
+from .config import casas
+
 ESQUEMA = Path(__file__).with_name("esquema.sql")
-VERSION = 6
-CASAS = ("Pueblo", "Playa", "Madrid")
+VERSION = 7
 
 
 def conectar(ruta: Path) -> sqlite3.Connection:
@@ -19,14 +20,14 @@ def conectar(ruta: Path) -> sqlite3.Connection:
         con.executescript(ESQUEMA.read_text())
         with transaccion(con):
             if not con.execute("SELECT 1 FROM casas").fetchone():
-                con.executemany("INSERT INTO casas VALUES (?, ?, ?)", [(c, i, c == "Madrid") for i, c in enumerate(CASAS)])
+                con.executemany("INSERT INTO casas VALUES (?, ?, ?)", [(c, i, i == 0) for i, c in enumerate(casas())])
         con.execute(f"PRAGMA user_version = {VERSION}")
     if con.execute("PRAGMA user_version").fetchone()[0] == 1:
         _sin_reutilizar_numeros(con)
     if con.execute("PRAGMA user_version").fetchone()[0] == 2:
         _tono_por_foto(con)
-    if con.execute("PRAGMA user_version").fetchone()[0] in (3, 4, 5):
-        con.executescript(ESQUEMA.read_text())  # de la 4 a la 6 solo se añaden tablas
+    if con.execute("PRAGMA user_version").fetchone()[0] in (3, 4, 5, 6):
+        con.executescript(ESQUEMA.read_text())  # de la 4 a la 7 solo se añaden tablas
         con.execute(f"PRAGMA user_version = {VERSION}")
     return con
 

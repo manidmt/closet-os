@@ -82,7 +82,7 @@ def _desde_enlace(ctx: Contexto, url: str, forzar: bool, pista: str | None) -> R
     marca = marca_de_url(url)
     if marca in INDITEX and (ref := leer_referencia(urlsplit(url).path)):
         return _desde_referencia(ctx, Referencia(marca, ref.ref, ref.color or color_en_url(url)), forzar, pista, url)
-    if not forzar and (iguales := _con_enlace(ctx, url)):
+    if not forzar and (iguales := con_enlace(ctx, url)):
         return ResultadoAlta(None, "completa", iguales)
     red.comprobar_publica(url)
     with transaccion(ctx.con):
@@ -96,7 +96,7 @@ def desde_pagina(ctx: Contexto, p: PaginaCruda, forzar: bool = False) -> Resulta
     ficha = pagina.interpretar(p)
     if not ficha.nombre and not ficha.fotos:
         raise ValueError("En esa página no veo ninguna prenda")
-    iguales = prendas.por_referencia(ctx.con, ficha.marca, ficha.referencia, ficha.codigo_color) if ficha.marca and ficha.referencia else _con_enlace(ctx, p.url)
+    iguales = prendas.por_referencia(ctx.con, ficha.marca, ficha.referencia, ficha.codigo_color) if ficha.marca and ficha.referencia else con_enlace(ctx, p.url)
     if iguales and not forzar:
         return ResultadoAlta(None, "completa", iguales)
     with transaccion(ctx.con):
@@ -105,6 +105,15 @@ def desde_pagina(ctx: Contexto, p: PaginaCruda, forzar: bool = False) -> Resulta
         if ficha.marca not in RECHAZAN and ficha.fotos:
             trabajos.encolar(ctx.con, "bajar_fotos", {"prenda_id": nueva.id, "fotos": ficha.fotos}, f"fotos:{nueva.id}")
     return situacion(ctx.con, nueva.id)
+
+
+def desde_producto(ctx: Contexto, datos: dict, clase: Clase, contenido: bytes) -> ResultadoAlta:
+    """Algo de una tienda que ya se ha mirado: hay datos y foto, y no hace falta volver."""
+    with transaccion(ctx.con):
+        p = _borrador(ctx, datos, "tienda")
+        _guardar_de_tienda(ctx, p.id, fotos.huella(contenido), clase, contenido)
+        _encolar_analisis(ctx, p.id)
+    return situacion(ctx.con, p.id)
 
 
 def desde_foto(ctx: Contexto, foto_id: int, modo: Literal["prenda", "etiqueta", "captura"], prenda_id: int | None = None) -> ResultadoAlta:
@@ -209,7 +218,7 @@ def _borrador(ctx: Contexto, datos: dict, origen) -> Prenda:
     return prendas.actualizar(ctx.con, p.id, {"casa": prendas.casa_actual(ctx.con)}, "foto")
 
 
-def _con_enlace(ctx: Contexto, url: str) -> list[Prenda]:
+def con_enlace(ctx: Contexto, url: str) -> list[Prenda]:
     return [p for p in prendas.buscar(ctx.con, estado=None) if p.enlace == url and p.estado != "archivada"]
 
 

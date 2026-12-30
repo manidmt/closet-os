@@ -4,7 +4,7 @@ import { pedir } from "../api";
 import { usePonerCiudad, type Ciudad } from "../semana";
 import { Aviso } from "./piezas";
 
-/** Se escribe, se espera un momento y se elige de la lista: hay muchas Segovias. */
+/** Se escribe, se espera un momento y se elige de la lista: hay muchos Santiagos. */
 export function BuscarCiudad({ alElegir, ocupado }: { alElegir: (c: Ciudad) => void; ocupado?: boolean }) {
   const [texto, setTexto] = useState("");
   const [buscado, setBuscado] = useState("");

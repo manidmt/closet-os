@@ -28,8 +28,17 @@ def _leer_env(ruta: Path) -> dict[str, str]:
     return {k.strip(): v.strip().strip("\"'") for k, v in pares}
 
 
+def _entorno() -> dict[str, str]:
+    return {**_leer_env(RAIZ / ".env"), **os.environ}
+
+
+def casas() -> list[str]:
+    """Con las que empieza una base nueva. La primera es donde se está."""
+    return [c.strip() for c in _entorno().get("CLOSET_CASAS", "").split(",") if c.strip()] or ["Casa"]
+
+
 def cargar() -> Ajustes:
-    env = {**_leer_env(RAIZ / ".env"), **os.environ}
+    env = _entorno()
 
     def si(clave: str, defecto: str) -> bool:
         return env.get(clave, defecto).strip().lower() in {"1", "true", "si", "sí"}

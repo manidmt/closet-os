@@ -125,7 +125,7 @@ def test_cada_casa_tiene_su_ciudad_y_no_se_adivina(con):
     assert con.execute("SELECT COUNT(*) FROM casa_ciudades").fetchone()[0] == 0
 
 
-@pytest.mark.parametrize("casa, nombre, lat, lon", [("Playa", "Motril", 36.7, -3.5), ("Pueblo", " ", 36.7, -3.5), ("Pueblo", "Motril", 136, -3.5), ("Pueblo", "Motril", 36, float("nan"))])
+@pytest.mark.parametrize("casa, nombre, lat, lon", [("Luna", "Motril", 36.7, -3.5), ("Pueblo", " ", 36.7, -3.5), ("Pueblo", "Motril", 136, -3.5), ("Pueblo", "Motril", 36, float("nan"))])
 def test_ciudad_mal_puesta(con, casa, nombre, lat, lon):
     with pytest.raises(ValueError):
         tiempo.poner_ciudad(con, casa, nombre, lat, lon)
