@@ -1,0 +1,60 @@
+"""Lo que la aplicación espera de una IA, sea cual sea."""
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal, Protocol
+
+from ..fotos import Caja
+from ..tiendas.ficha import FichaTienda, Referencia
+
+Modo = Literal["dia", "prenda", "etiqueta", "captura"]
+
+
+@dataclass
+class Vista:
+    tipo: str
+    papel: str
+    tono: str
+    corte: str | None = None
+    largo: str | None = None
+    tejido: str | None = None
+    grosor: str | None = None
+    estampado: str | None = None
+    logo: str | None = None
+    formalidad: int | None = None
+    temporadas: list[str] | None = None
+    visibilidad: Literal["visible", "parcial", "tapada"] = "visible"
+    caja: Caja | None = None
+
+
+@dataclass
+class Analisis:
+    vistas: list[Vista]
+    marca: str | None = None
+    referencia: str | None = None
+    codigo_color: str | None = None
+    talla: str | None = None
+    composicion: str | None = None
+    nombre: str | None = None
+
+
+@dataclass
+class Veredicto:
+    prenda_id: int | None
+    otro_color_de: int | None
+    confianza: float
+    orden: list[int]
+
+
+class FalloIA(Exception):
+    pass
+
+
+class CupoAgotado(FalloIA):
+    pass
+
+
+class MotorIA(Protocol):
+    def analizar(self, foto: Path, modo: Modo) -> Analisis: ...
+    def emparejar(self, dia: Path, vista: Vista, candidatas: list[tuple[int, Path]]) -> Veredicto: ...
+    def generar_plano(self, foto: Path, descripcion: str, salida: Path) -> None: ...
+    def buscar_ficha(self, ref: Referencia) -> FichaTienda | None: ...
