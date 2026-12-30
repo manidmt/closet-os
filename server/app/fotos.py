@@ -3,6 +3,7 @@ import hashlib
 import io
 import sqlite3
 import threading
+import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -128,7 +129,7 @@ def _derivada(foto: Foto, nombre: str, hacer) -> Path:
     destino = foto.ruta.parent.parent / "derivadas" / f"{foto.ruta.stem}-{nombre}"
     if not destino.exists():
         destino.parent.mkdir(exist_ok=True)
-        provisional = destino.with_name("tmp-" + destino.name)
+        provisional = destino.with_name(f"tmp-{uuid.uuid4().hex}-{destino.name}")  # dos pantallas pueden pedirla a la vez
         hacer(abrir(foto.ruta), provisional)
         provisional.replace(destino)
     return destino
