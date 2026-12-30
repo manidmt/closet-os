@@ -6,7 +6,7 @@ from PIL import Image
 _LADO = 640
 _MINIMO = 3.0       # diferencia con el fondo para ser algo: prenda o sombra
 _MAS_CLARO = 1.2    # una sombra es el mismo fondo, solo que más oscuro: lo más claro o de otro color es prenda
-_MISMO_COLOR = 0.6
+_MISMO_COLOR = 0.9   # con 1,2 ya se come suelas y ribetes claros
 _CONTRASTE = 25
 
 
