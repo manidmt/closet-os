@@ -77,3 +77,9 @@ def test_en_unas_rayas_mide_el_color_dominante_y_no_la_mezcla(tmp_path):
 def test_un_morado_apagado_no_es_gris_ni_un_azul_intenso_es_marino():
     assert nombrar("#5b4a5d") == "ciruela" and nombrar("#0d2757") == "azul tinta"
     assert nombrar("#55585c") == "gris marengo" and nombrar("#1e2943") == "azul marino"
+
+
+def test_jaspeado_solo_si_se_ve():
+    # El plumífero de Marc O'Polo, liso, en la sombra de casa
+    assert nombrar("#98938e", "hueso") != "gris jaspeado"
+    assert nombrar("#979596", "gris jaspeado") == "gris jaspeado"

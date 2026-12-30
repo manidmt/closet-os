@@ -373,3 +373,15 @@ def test_el_plano_parte_de_las_fotos_reales_de_la_prenda(ctx):
     altas.pedir_plano(ctx, p.id)
     vaciar(ctx)
     assert next(x for x in ctx.ia.llamadas if x[0] == "plano")[2] == 4   # ni la etiqueta ni la que ya hizo la IA
+
+
+def test_el_nombre_visto_en_plano_pesa_como_su_medida(ctx):
+    # Jersey de El Corte Inglés: puesto lo ve topo, visón y malva; en plano, beige
+    p = prendas.crear(ctx.con, {"nombre": "Jersey"}, "tienda")
+    medidas = [("puesta", "#917675", "topo"), ("puesta", "#8c7271", "visón"), ("plano", "#b8a697", "beige"), ("tejido", "#bba99b", None)]
+    ids = [fotos.guardar(ctx.con, prenda_sobre_fondo(c), clase, "tienda", p.id).id for clase, c, _ in medidas]
+    for i, (_, c, visto) in zip(ids, medidas):
+        ctx.con.execute("UPDATE fotos SET tono_hex = ?, visto = ? WHERE id = ?", (c, visto, i))
+    ultima = fotos.guardar(ctx.con, prenda_sobre_fondo("#7e6566"), "puesta", "tienda", p.id)
+    altas._medir_tono(ctx, ultima, None, "malva")
+    assert prendas.obtener(ctx.con, p.id).tono == "beige"

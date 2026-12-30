@@ -271,8 +271,9 @@ def _medir_tono(ctx: Contexto, foto: Foto, caja=None, visto: str | None = None) 
     filas = ctx.con.execute("SELECT * FROM fotos WHERE prenda_id = ? AND tono_hex IS NOT NULL AND procedencia != 'ia' ORDER BY id", (p.id,)).fetchall()
     # La luz de la tienda es más de fiar que la de casa, y la muestra de tejido o la prenda en plano valen por dos puestas
     filas = [f for f in filas if f["procedencia"] == "tienda"] or filas
-    hexa = tono.combinar([f["tono_hex"] for f in filas for _ in range(1 if f["clase"] == "puesta" else 2)])
-    vistos = [f["visto"] for f in filas if f["visto"]]
+    votos = [f for f in filas for _ in range(1 if f["clase"] == "puesta" else 2)]
+    hexa = tono.combinar([f["tono_hex"] for f in votos])
+    vistos = [f["visto"] for f in votos if f["visto"]]
     nombre = tono.nombrar(hexa, max(vistos, key=vistos.count, default=None), vaquero="vaquer" in f"{p.tipo} {p.tejido}")
     prendas.actualizar(ctx.con, p.id, {"tono": nombre, "tono_hex": hexa}, "tienda" if filas[0]["procedencia"] == "tienda" else "foto")
 

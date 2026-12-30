@@ -37,7 +37,8 @@ def nombrar(hexa: str, visto: str | None = None, vaquero: bool = False) -> str:
     luz, a, b = _lab(_rgb(hexa))[0]
     # En lo muy oscuro manda el brillo y un marino acaba llamándose negro: si tira a azul, solo compite con azules
     azulado = luz < 22 and b < -3.5 and abs(a) < -b
-    posibles = [n for n in TONOS if (not azulado or n.startswith("azul")) and (vaquero or not n.startswith("vaquero"))]
+    posibles = [n for n in TONOS if (not azulado or n.startswith("azul")) and (vaquero or not n.startswith("vaquero"))
+                and (n == visto or "jaspeado" not in n)]  # lo jaspeado es un tejido: no sale de medir un color
     cerca = min(posibles, key=lambda n: distancia(hexa, TONOS[n]))
     return visto if visto in posibles and distancia(hexa, TONOS[visto]) <= distancia(hexa, TONOS[cerca]) + MARGEN else cerca
 
