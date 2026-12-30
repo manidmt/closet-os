@@ -220,7 +220,9 @@ def _encolar_referencia(ctx: Contexto, prenda_id: int, ref: Referencia, pista: s
 def _encolar_analisis(ctx: Contexto, prenda_id: int) -> None:
     if foto_id := prendas.obtener(ctx.con, prenda_id).foto_id:
         trabajos.encolar(ctx.con, "analizar_prenda", {"prenda_id": prenda_id, "foto_id": foto_id}, f"analizar:{prenda_id}:{foto_id}")
-    for f in ctx.con.execute("SELECT id FROM fotos WHERE prenda_id = ? AND clase IN ('plano', 'puesta') AND procedencia != 'ia' AND tono_hex IS NULL AND id IS NOT ?", (prenda_id, foto_id)).fetchall():
+    # Si la principal se analizó antes de guardar el tono de cada foto, solo le falta la medida
+    ya = ctx.con.execute("SELECT 1 FROM trabajos WHERE clave = ? AND estado = 'hecho'", (f"analizar:{prenda_id}:{foto_id}",)).fetchone()
+    for f in ctx.con.execute("SELECT id FROM fotos WHERE prenda_id = ? AND clase IN ('plano', 'puesta') AND procedencia != 'ia' AND tono_hex IS NULL AND id IS NOT ?", (prenda_id, None if ya else foto_id)).fetchall():
         trabajos.encolar(ctx.con, "medir_foto", {"prenda_id": prenda_id, "foto_id": f["id"]}, f"medir:{f['id']}")
 
 

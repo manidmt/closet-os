@@ -351,3 +351,14 @@ def test_buscar_mas_fotos_anade_solo_las_nuevas(ctx):
     assert prendas.obtener(ctx.con, pid).fotos_pendientes == [[E1, "plano"]]
     with pytest.raises(ValueError, match="referencia"):
         altas.pedir_mas_fotos(ctx, prendas.crear(ctx.con, {"nombre": "x"}, "usuario").id)
+
+
+def test_mide_tambien_la_principal_analizada_antes_de_guardar_tonos(ctx):
+    ctx.ia.analisis["prenda"] = Analisis([VISTA])
+    pid = altas.desde_texto(ctx, "Pull&Bear 7230/545").prenda.id
+    altas.foto_pegada(ctx, pid, prenda_sobre_fondo("#43392c"))
+    vaciar(ctx)
+    ctx.con.execute("UPDATE fotos SET tono_hex = NULL, visto = NULL")  # como venían de la versión anterior
+    altas.foto_pegada(ctx, pid, prenda_sobre_fondo("#453b2e"))
+    vaciar(ctx)
+    assert ctx.con.execute("SELECT COUNT(*) FROM fotos WHERE tono_hex IS NOT NULL").fetchone()[0] == 2
