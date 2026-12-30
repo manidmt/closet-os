@@ -1,0 +1,15 @@
+[Unit]
+Description=Closet OS (trabajador: tiendas e IA)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Desktop/closet-os/server
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/Desktop/closet-os/server/.venv/bin/python -m app.trabajador
+Restart=always
+RestartSec=10
+MemoryMax=1500M
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=Closet OS (web y API)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Desktop/closet-os/server
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/Desktop/closet-os/server/.venv/bin/uvicorn --factory app.main:crear_app --host 127.0.0.1 --port 8097
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

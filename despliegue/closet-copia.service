@@ -1,0 +1,6 @@
+[Unit]
+Description=Closet OS (copia de seguridad)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/Desktop/closet-os/despliegue/copia.py %h/Desktop/closet-os/data %h/backups/closet-os
