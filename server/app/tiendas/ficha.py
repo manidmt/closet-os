@@ -66,10 +66,12 @@ def fotos_inditex(marca: str, urls: list[str], color: str | None) -> tuple[str |
 
 
 def fotos_corte_ingles(urls: list[str], ref: str | None = None) -> tuple[str | None, list[tuple[str, Clase]]]:
-    """Las fotos llevan la referencia en el nombre, así que también sirven para saberla. Las «-s0» van al final: no sabemos qué enseñan, y decide quien las ve."""
-    vistas = {u: m[1] for u in urls if (m := re.fullmatch(r"https://dam\.elcorteingles\.es/producto/www-(\d{15})-s?\d+\.jpg(?:\?.*)?", u))}
-    ref = ref or next(iter(vistas.values()), None)
-    return ref, [(u, "puesta") for u in sorted(vistas) if vistas[u] == ref]
+    """Las fotos llevan la referencia en el nombre, así que también sirven para saberla. La «-s0» es la prenda sola y la «-s1», el tejido de cerca."""
+    vistas = {u: (m[1], m[2]) for u in urls if (m := re.fullmatch(r"https://dam\.elcorteingles\.es/producto/www-(\d{15})-(s?\d+)\.jpg(?:\?.*)?", u))}
+    ref = ref or next((r for r, _ in vistas.values()), None)
+    clase = {"s0": "plano", "s1": "tejido"}
+    fotos = [(u, clase.get(vistas[u][1], "puesta")) for u in sorted(vistas) if vistas[u][0] == ref]
+    return ref, sorted(fotos, key=lambda f: ("plano", "puesta", "tejido").index(f[1]))
 
 
 def titulo(texto: str | None) -> str | None:

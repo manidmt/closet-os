@@ -74,9 +74,9 @@ def test_interpreta_pull_and_bear_desde_el_marcador():
 
 def test_interpreta_el_corte_ingles_desde_el_marcador():
     dam = "https://dam.elcorteingles.es/producto/www-001004913601151"
-    f = interpretar(PaginaCruda("https://www.elcorteingles.es/moda-hombre/A58110280-jersey/", [], {"og:title": "Jersey"}, "100 % Algodón", [f"{dam}-01.jpg", f"{dam}-00.jpg", f"{dam}-s0.jpg"]))
+    f = interpretar(PaginaCruda("https://www.elcorteingles.es/moda-hombre/A58110280-jersey/", [], {"og:title": "Jersey"}, "100 % Algodón", [f"{dam}-01.jpg", f"{dam}-00.jpg", f"{dam}-s1.jpg", f"{dam}-s0.jpg"]))
     assert (f.marca, f.referencia, f.codigo_color) == ("El Corte Inglés", "001004913601151", None)
-    assert f.fotos == [(f"{dam}-00.jpg", "puesta"), (f"{dam}-01.jpg", "puesta"), (f"{dam}-s0.jpg", "puesta")]
+    assert f.fotos == [(f"{dam}-s0.jpg", "plano"), (f"{dam}-00.jpg", "puesta"), (f"{dam}-01.jpg", "puesta"), (f"{dam}-s1.jpg", "tejido")]
 
 
 def test_interpreta_otra_tienda():

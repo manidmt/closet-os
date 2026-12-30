@@ -159,7 +159,7 @@ def test_ficha_de_el_corte_ingles_se_valida_por_las_fotos(codex_falso):
     dam = "https://dam.elcorteingles.es/producto/www-001004913601276"
     codex_falso.responde({**FICHA, "url_producto": "https://www.elcorteingles.es/moda-hombre/A58189605-jersey/", "imagenes": [f"{dam}-01.jpg", f"{dam}-s0.jpg", f"{dam}-00.jpg"]})
     f = codex_falso.ia.buscar_ficha(Referencia("El Corte Inglés", "001004913601276"))
-    assert f.fotos == [(f"{dam}-00.jpg", "puesta"), (f"{dam}-01.jpg", "puesta"), (f"{dam}-s0.jpg", "puesta")] and f.codigo_color is None
+    assert f.fotos == [(f"{dam}-s0.jpg", "plano"), (f"{dam}-00.jpg", "puesta"), (f"{dam}-01.jpg", "puesta")] and f.codigo_color is None
     assert codex_falso.ia.buscar_ficha(Referencia("El Corte Inglés", "001004913601151")) is None
 
 
