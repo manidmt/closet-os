@@ -19,6 +19,8 @@ TRABAJO = "sugerir_outfits"
 ORDEN = ("capa", "arriba", "abajo", "calzado", "accesorio")
 OBLIGATORIOS = ("arriba", "abajo", "calzado")
 Valor = Literal["gusta", "no"]
+# Lo de otoño se sigue llevando en invierno, y el entretiempo es el mismo en primavera y en otoño
+_VALE = {"invierno": {"invierno", "otoño"}, "otoño": {"otoño", "primavera"}, "primavera": {"primavera", "otoño"}, "verano": {"verano"}}
 
 
 @dataclass
@@ -63,7 +65,7 @@ def _estacion(dia: date) -> str:
 
 
 def _de_temporada(prendas: list[Prenda], hoy: date) -> bool:
-    return all(not p.temporadas or _estacion(hoy) in p.temporadas for p in prendas)
+    return all(not p.temporadas or _VALE[_estacion(hoy)] & set(p.temporadas) for p in prendas)
 
 
 # --- Pensar -------------------------------------------------------------------

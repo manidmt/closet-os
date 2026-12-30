@@ -161,3 +161,11 @@ def test_un_agente_puede_proponer_pero_no_cualquier_cosa(ctx, armario):
         sugerencias.proponer(ctx.con, [a["rosa"], a["rojo"], a["negro"], a["botas"]], "x", "x")
     with pytest.raises(ValueError, match="calzado"):
         sugerencias.proponer(ctx.con, [a["rosa"], a["negro"]], "x", "x")
+
+
+def test_lo_de_otono_vale_en_invierno_y_lo_de_verano_no(ctx, armario):
+    a = armario
+    prendas.actualizar(ctx.con, a["jersey"], {"temporadas": ["primavera", "otoño"]}, "usuario")
+    prendas.actualizar(ctx.con, a["rosa"], {"temporadas": ["primavera", "verano"]}, "usuario")
+    pensar(ctx, propuesta(a["jersey"], a["vaquero"], a["botas"]), propuesta(a["rosa"], a["vaquero"], a["botas"]))
+    assert {s.prendas[0]: s.de_temporada for s in sugerencias.listar(ctx.con, HOY)} == {a["jersey"]: True, a["rosa"]: False}

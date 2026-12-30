@@ -35,6 +35,7 @@ function Probar({ prendas, mapa, casa }: { prendas: Prenda[]; mapa: Mapa; casa: 
   const [fijas, setFijas] = useState<Zona[]>(() => (listo ? [] : ZONAS.map(([z]) => z).filter((z) => pedidas[z] !== null)));
   const vistos = useRef<number[][]>([]);
   const [girando, setGirando] = useState(false);
+  const [tirada, setTirada] = useState(0);
   const reloj = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Lo que está en esta casa, más lo que se haya abierto a propósito aunque esté en otra
@@ -58,6 +59,7 @@ function Probar({ prendas, mapa, casa }: { prendas: Prenda[]; mapa: Mapa; casa: 
     onSuccess: (s) => {
       if (!s) return;
       setGirando(true);
+      setTirada((n) => n + 1);
       clearTimeout(reloj.current);
       reloj.current = setTimeout(() => setGirando(false), duracionGiro(ZONAS.length - 1));
       poner(repartir(s.prendas, mapa));
@@ -87,8 +89,8 @@ function Probar({ prendas, mapa, casa }: { prendas: Prenda[]; mapa: Mapa; casa: 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,560px)_minmax(260px,1fr)] lg:items-center lg:gap-14">
       <div className="flex flex-col gap-3">
-        <div className="-mx-[18px] flex h-[calc(100dvh-20rem)] max-h-[760px] min-h-[380px] flex-col gap-1 px-[18px] lg:mx-0 lg:h-[calc(100dvh-13rem)] lg:px-0">
-          {ZONAS.map(([z, nombre, alto], i) => <Rueda key={z} nombre={nombre} prendas={ruedas[z]} valor={listo ? pedidas[z] : undefined} turno={i} className={alto} fija={fijas.includes(z) && pedidas[z] !== null}
+        <div className="-mx-[18px] flex h-[calc(100dvh-23rem)] max-h-[760px] min-h-[380px] flex-col gap-1 px-[18px] lg:mx-0 lg:h-[calc(100dvh-13rem)] lg:px-0">
+          {ZONAS.map(([z, nombre, alto], i) => <Rueda key={z} nombre={nombre} prendas={ruedas[z]} valor={listo ? pedidas[z] : undefined} turno={i} tirada={tirada} className={alto} fija={fijas.includes(z) && pedidas[z] !== null}
             alFijar={() => setFijas((f) => (f.includes(z) ? f.filter((x) => x !== z) : [...f, z]))} alElegir={(id) => poner({ ...pedidas, [z]: id })} />)}
         </div>
         <button className="boton" disabled={otro.isPending || girando} onClick={() => otro.mutate()}>Otro outfit</button>

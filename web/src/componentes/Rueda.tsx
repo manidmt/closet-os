@@ -13,6 +13,7 @@ interface Props {
   prendas: (Prenda | null)[]; // null: no llevar nada en esa zona
   valor: number | null | undefined; // undefined: todavía no hay nada elegido
   turno: number; // las filas se paran una detrás de otra
+  tirada: number; // al cambiar gira aunque le vuelva a tocar la misma, salvo que esté fija
   fija: boolean;
   alFijar: () => void;
   alElegir: (id: number | null) => void;
@@ -20,7 +21,7 @@ interface Props {
 }
 
 /** Una fila de la ruleta: las prendas de una zona, en círculo. Se arrastra, se toca la de al lado o la gira la app. */
-export function Rueda({ nombre, prendas, valor, turno, fija, alFijar, alElegir, className = "" }: Props) {
+export function Rueda({ nombre, prendas, valor, turno, tirada, fija, alFijar, alElegir, className = "" }: Props) {
   const base = prendas.length;
   const total = base > 1 ? base * Math.ceil(5 / base) : base; // con menos de cinco se vería el hueco del círculo
   const caja = useRef<HTMLDivElement>(null);
@@ -65,18 +66,21 @@ export function Rueda({ nombre, prendas, valor, turno, fija, alFijar, alElegir, 
   }
 
   // Lo elegido puede cambiar desde fuera: «Otro outfit» la hace girar hasta la nueva; lo que se arrastra ya está en su sitio
+  const ultima = useRef(tirada);
   const primera = useRef(true);
   useLayoutEffect(() => {
     const i = valor === undefined ? -1 : prendas.findIndex((p) => (p?.id ?? null) === valor);
     const alAbrir = primera.current;
     primera.current = false;
-    if (i < 0 || (destino.current !== null && resto(destino.current, base) === i)) return pintar();
+    const tocaGirar = ultima.current !== tirada && !fija;
+    ultima.current = tirada;
+    if (i < 0 || (!tocaGirar && destino.current !== null && resto(destino.current, base) === i)) return pintar();
     if (alAbrir) return irA(i, 0);
     const desde = Math.round(pos.current);
     let pasos = resto(i - desde, base);
     while (pasos < 6 && base > 1) pasos += base;
     irA(desde + pasos, duracionGiro(turno));
-  }, [valor, prendas]);
+  }, [valor, prendas, tirada]);
   useEffect(() => {
     addEventListener("resize", pintar);
     return () => { removeEventListener("resize", pintar); cancelAnimationFrame(marco.current); };
@@ -134,6 +138,6 @@ export function Rueda({ nombre, prendas, valor, turno, fija, alFijar, alElegir, 
       </div>
       <span className="sr-only" aria-live="polite">{actual === undefined ? "" : actual?.nombre ?? "Sin abrigo"}</span>
       {base > 1 && <><button className={`${flecha} left-9`} aria-label={`${nombre}: anterior`} onClick={() => girar(-1)}>‹</button><button className={`${flecha} right-0`} aria-label={`${nombre}: siguiente`} onClick={() => girar(1)}>›</button></>}
-      {actual && base > 1 && <button className={`absolute left-0 top-1/2 z-[110] grid size-10 -translate-y-1/2 place-items-center ${fija ? "text-tinta" : "text-[#a3a5a6]"}`} aria-pressed={fija} aria-label={`Dejar fijo: ${actual.nombre ?? nombre}`} title={fija ? "Fija: no gira" : "Dejar fija"} onClick={alFijar}><Candado cerrado={fija} /></button>}
+      {actual && base > 1 && <button className={`absolute -left-2 top-1/2 z-[110] grid size-10 -translate-y-1/2 place-items-center rounded-full lg:left-0 ${fija ? "bg-tinta text-white" : "bg-fondo/80 text-suave"}`} aria-pressed={fija} aria-label={`Dejar fijo: ${actual.nombre ?? nombre}`} title={fija ? "Fija: no gira" : "Dejar fija"} onClick={alFijar}><Candado cerrado={fija} /></button>}
     </div>);
 }
