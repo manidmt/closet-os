@@ -9,20 +9,20 @@ def p(id, papel, hexa, **k):
 
 
 NEGRO, BLANCO, VAQUERO, BEIGE, MARINO = "#1a1a1c", "#eeeff2", "#33455b", "#d0bfb2", "#283247"
-ROJO, ROSA, TURQUESA, PETROLEO, TOSTADO = "#bc071d", "#e09aab", "#28b9a6", "#1b6e71", "#8a562e"
+ROJO, ROSA, TURQUESA, PETROLEO, TOSTADO, CIRUELA = "#bc071d", "#e09aab", "#28b9a6", "#1b6e71", "#8a562e", "#58455a"
 
 
 def textos(*prendas):
     return [a.texto for a in estilo.avisos(list(prendas))]
 
 
-@pytest.mark.parametrize("a,b", [(ROJO, ROSA), (ROJO, TURQUESA)])
+@pytest.mark.parametrize("a,b", [(ROJO, ROSA), (ROJO, TURQUESA), (ROJO, CIRUELA)])
 def test_colores_que_se_pelean(a, b):
     r = estilo.avisos([p(1, "arriba", a), p(2, "capa", b), p(3, "abajo", NEGRO), p(4, "calzado", BLANCO)])
     assert r and r[0].grave and "P1" in r[0].texto and "P2" in r[0].texto
 
 
-@pytest.mark.parametrize("a", [ROJO, ROSA, TURQUESA, PETROLEO, TOSTADO, BEIGE, MARINO])
+@pytest.mark.parametrize("a", [ROJO, ROSA, TURQUESA, PETROLEO, TOSTADO, CIRUELA, BEIGE, MARINO])
 def test_un_color_con_neutros_y_vaquero_va_bien(a):
     assert textos(p(1, "arriba", a), p(2, "abajo", VAQUERO, tipo="vaquero"), p(3, "calzado", BLANCO)) == []
 
@@ -44,6 +44,10 @@ def test_dos_prendas_gordas_avisa_sin_ser_grave():
 def test_invierno_con_verano_no():
     r = estilo.avisos([p(1, "capa", BEIGE, temporadas=["invierno"]), p(2, "arriba", MARINO, temporadas=["primavera", "verano"]), p(3, "abajo", NEGRO)])
     assert r and r[0].grave
+
+
+def test_camiseta_de_otono_bajo_el_plumifero_si():
+    assert textos(p(1, "capa", BEIGE, temporadas=["invierno"]), p(2, "arriba", MARINO, temporadas=["primavera", "otoño"]), p(3, "abajo", NEGRO)) == []
 
 
 def test_sin_datos_no_se_queja():
