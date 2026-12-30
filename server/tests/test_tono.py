@@ -72,3 +72,8 @@ def test_en_unas_rayas_mide_el_color_dominante_y_no_la_mezcla(tmp_path):
         d.rectangle((80, y, 320, y + 5), fill="#1e2943")
     im.save(tmp_path / "rayas.png")
     assert distancia(medir(tmp_path / "rayas.png", "puesta", (20, 20, 80, 80), "azul marino"), "#1e2943") < 8
+
+
+def test_un_morado_apagado_no_es_gris_ni_un_azul_intenso_es_marino():
+    assert nombrar("#5b4a5d") == "ciruela" and nombrar("#0d2757") == "azul tinta"
+    assert nombrar("#55585c") == "gris marengo" and nombrar("#1e2943") == "azul marino"

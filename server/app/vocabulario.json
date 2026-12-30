@@ -22,9 +22,9 @@
     "caqui claro": "#a59c79", "caqui": "#7d7558", "caqui oscuro": "#4d4636", "verde oliva": "#5c6138", "verde militar": "#434a35",
     "verde botella": "#1d3f33", "verde bosque": "#2f5a3e", "verde": "#3d8a55", "verde salvia": "#a2ad93", "verde menta": "#b4dcc6",
     "azul marino": "#1e2943", "azul noche": "#141a2a", "azul petróleo": "#1e4d59", "azul índigo": "#2d3b60", "vaquero oscuro": "#36455c", "vaquero medio": "#5b7694", "vaquero claro": "#9db4ca",
-    "azul acero": "#4f6d8c", "azul royal": "#2850a8", "azul": "#3b73b9", "azul celeste": "#a6c8e4", "azul hielo": "#d6e4ee", "turquesa": "#3fa9b0",
+    "azul acero": "#4f6d8c", "azul tinta": "#12295a", "azul royal": "#2850a8", "azul": "#3b73b9", "azul celeste": "#a6c8e4", "azul hielo": "#d6e4ee", "turquesa": "#3fa9b0",
     "burdeos": "#541f2b", "granate": "#6f2230", "rojo": "#c0272d", "teja": "#a9502f", "naranja": "#e07b2e", "coral": "#ea7f6b",
     "mostaza": "#c4962f", "amarillo": "#efd04a", "amarillo pálido": "#f3e6a6",
-    "rosa palo": "#e2c4bf", "rosa": "#e09aab", "fucsia": "#c4357c", "malva": "#a58ba8", "lila": "#c9b8dc", "morado": "#5f3a73"
+    "rosa palo": "#e2c4bf", "rosa": "#e09aab", "fucsia": "#c4357c", "malva": "#a58ba8", "lila": "#c9b8dc", "ciruela": "#574259", "morado": "#5f3a73"
   }
 }
