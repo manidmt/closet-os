@@ -92,7 +92,7 @@ def test_mira_en_todas_las_casas_y_dice_en_cual_esta(con, armario, alta):
 def test_mismo_color_con_otro_corte_o_con_dibujo_se_parece_pero_no_es_igual(con, armario, alta):
     v = ver(con, alta("Vaquero recto", "vaquero", "vaquero oscuro", "deseada", corte="recto"))
     assert v.valor == "si" and "mira antes «Jeans»" in v.frase
-    assert [(x.id, x.casi_igual, x.diferencias) for x in v.parecidas][0] == (armario["vaquero"], False, ["corte ancho"])
+    assert [(x.id, x.casi_igual, x.diferencias) for x in v.parecidas][0] == (armario["vaquero"], False, ["es de corte ancho"])
 
 
 def test_marino_y_negro_no_se_dan_por_parecidos(con, armario, alta):

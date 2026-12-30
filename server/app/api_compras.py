@@ -18,6 +18,10 @@ class Reglas(BaseModel):
 def rutas(Ctx: Any, Alta: Any, Pagina: Any, leer: Callable[[UploadFile], bytes]) -> APIRouter:
     r = APIRouter()
 
+    @r.get("/compras")
+    def deseadas(ctx: Ctx):
+        return compras.deseadas(ctx.con, date.today())
+
     @r.get("/compras/huecos")
     def huecos(ctx: Ctx):
         return compras.que_falta(ctx.con, date.today())

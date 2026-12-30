@@ -223,7 +223,7 @@ def _diferencias(p: Prenda, otra: Prenda) -> list[str]:
     if p.tono_hex and otra.tono_hex and distancia(p.tono_hex, otra.tono_hex) >= CASI_IGUAL and otra.tono:
         r.append(f"es {otra.tono}")
     if p.corte and otra.corte and p.corte != otra.corte:
-        r.append(f"corte {otra.corte}")
+        r.append(f"es de corte {otra.corte}")
     if p.tejido and otra.tejido and p.tejido != otra.tejido:
         r.append(f"de {otra.tejido}")
     if _con_dibujo(p) != _con_dibujo(otra):
@@ -349,8 +349,11 @@ def _reparto(armario: Armario, p: Prenda) -> str:
     if papel == "capa":
         frio = "invierno" if vale(p, "invierno") else "entretiempo"
         suyas = [m for m in armario.zonas["capa"] if vale(m, "invierno" if frio == "invierno" else "primavera") and (m.tipo in _LIGERAS) == (p.tipo in _LIGERAS)]
-        que = "otra capa ligera" if p.tipo in _LIGERAS else f"otro abrigo de {frio}"
-        return f"para {frio} tienes {_nombres(suyas)}" if suyas else f"no tienes {que}"
+        if suyas:
+            return f"para {frio} tienes {_nombres(suyas)}"
+        if p.tipo not in _LIGERAS:
+            return f"no tienes ningún abrigo de {frio}"
+        return "para encima solo tienes abrigos y cazadoras" if armario.zonas["capa"] else "no tienes nada para ponerte encima"
     if not suyas:
         return f"no tienes otro {ZONA[papel][0]} para esa época"
     de_epoca = "" if len(suyas) == len(armario.zonas[papel]) else f"{_cuando(p)}".replace(" en ", " de ", 1)
@@ -603,6 +606,11 @@ def _porque_estilo(real: Armario, b: Prenda, parte: float) -> str:
 
 
 # --- Deseadas --------------------------------------------------------------------
+
+def deseadas(con, hoy: date) -> list[dict]:
+    """La lista de deseos, con lo que pienso de cada una."""
+    return [{"id": p.id, "valor": v.valor, "titulo": v.titulo} for p in prendas.buscar(con, estado="deseada") for v in [veredicto(con, p.id, hoy)]]
+
 
 def desear(ctx: Contexto, prenda_id: int) -> Prenda:
     """La saca del alta normal: se completa igual, pero no es del usuario ni está en ninguna casa."""

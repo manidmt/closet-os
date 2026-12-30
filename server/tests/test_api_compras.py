@@ -29,6 +29,7 @@ def test_de_la_referencia_al_armario(cliente, ctx):
     cliente.patch(f"/api/prendas/{pid}", json={"tipo": "chino", "tono": "verde oliva", "nombre": "Chino"})
     v = cliente.get(f"/api/compras/{pid}").json()
     assert v["valor"] == "si" and v["ejemplos"] and pid in v["ejemplos"][0] and v["estilo"][0]["pauta"] == "Old money"
+    assert cliente.get("/api/compras").json() == [{"id": pid, "valor": "si", "titulo": "Sí, te vendría bien"}]
     assert "Chino" not in activas(cliente)
     assert cliente.post("/api/dias", json={"prendas": [pid]}).status_code == 422
     assert cliente.post(f"/api/compras/{pid}/comprada").json()["casa"] == "Madrid"
