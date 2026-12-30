@@ -131,12 +131,12 @@ const idea = (id: number, d: Partial<Idea> = {}): Idea => ({ id, nombre: `Mocas�
 const falta = (h: Hueco) => ({ huecos: [h], servido: [], epocas: ["invierno"] });
 
 test("lo que falta sale con productos de verdad: tocar uno lo pone en los outfits y se puede ir a la tienda", async () => {
-  servidor({ "GET /api/prendas": ROPA, "GET /api/compras/huecos": falta(hueco(-1, { ideas: [idea(1, { precio: 59.95, sola: false }), idea(2), idea(3, { precio: 129, marca: "Bexley" })] })) });
+  servidor({ "GET /api/prendas": ROPA, "GET /api/compras/huecos": falta(hueco(-1, { ideas: [idea(2), idea(3, { precio: 129, marca: "Bexley" }), idea(1, { precio: 59.95, sola: false })] })) });
   abrir("/compras?ver=falta");
   const lista = within(await screen.findByRole("list", { name: "Productos: Mocasines marrones" }));
-  expect(lista.getAllByRole("button").map((b) => b.textContent)).toEqual(["59,95 €Tienda 1", "99 €Tienda 2", "129 €Bexley, en Tienda 3"]);
-  expect(lista.getByRole("button", { name: /Tienda 2/ })).toHaveAttribute("aria-pressed", "true");   // la primera que se puede dibujar
-  const dibujado = () => [...document.querySelectorAll("img.recortada")].map((i) => i.getAttribute("src"));
+  expect(lista.getAllByRole("button").map((b) => b.textContent)).toEqual(["99 €Tienda 2", "129 €Bexley, en Tienda 3", "59,95 €Tienda 1"]);
+  expect(lista.getByRole("button", { name: /Tienda 2/ })).toHaveAttribute("aria-pressed", "true");
+  const dibujado = () => [...document.querySelectorAll("img.recortada.absolute")].map((i) => i.getAttribute("src"));
   expect(dibujado()).toEqual(["/api/fotos/52/recorte"]);
   await userEvent.click(lista.getByRole("button", { name: /Tienda 3/ }));
   expect(dibujado()).toEqual(["/api/fotos/53/recorte"]);

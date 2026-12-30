@@ -197,17 +197,18 @@ class Codex:
         return FichaTienda(ref.marca, ref.ref, color, titulo(d["nombre"]), d["precio"], d["composicion"], d["descripcion"], d["url_producto"], fotos)
 
 
-    def buscar_productos(self, que: str, marcas: list[str], evitar: list[str]) -> list[Producto]:
+    def buscar_productos(self, que: str, marcas: list[str], evitar: list[str], cerradas: list[str]) -> list[Producto]:
         gustos = f" Suelo comprar en: {', '.join(marcas)}. Ajusta el precio a esas tiendas, con uno o dos mejores si merecen la pena." if marcas else " Que haya precios variados, la mayoría asequibles."
         d = self._preguntar(
             f"Busca en la web productos concretos de hombre que se puedan comprar hoy desde España y que sean esto: {que}. Usa solo la búsqueda web. "
-            f"Quiero 8, de al menos 5 tiendas distintas.{gustos} Como mucho 2 entre Zara, Massimo Dutti, Pull&Bear y El Corte Inglés; el resto, de marcas y tiendas con web propia que envíen a España, "
+            f"Quiero 8, de al menos 5 tiendas distintas y como mucho 2 de cada una.{gustos} Como mucho 2 entre Zara, Massimo Dutti, Pull&Bear y El Corte Inglés; el resto, de marcas y tiendas con web propia que envíen a España, "
             "y si es algo de artesanos (zapatos, piel, punto), alguna tienda o marca española que lo haga bien. "
             "Que el tipo de prenda sea exactamente ese: unos náuticos o unos zapatos de cordones no son mocasines. El color, parecido; el nombre que le dé la tienda da igual. "
             "Abre la ficha de cada uno y comprueba que está a la venta. url: la del producto, nunca la de un listado o una búsqueda. imagen: la URL directa y grande de una foto del producto solo, sin modelo si la hay. precio: en euros. "
             "Solo datos vistos en la página; lo que no veas, null. No inventes ni deduzcas URL. nombre: corto, en español, sin la marca. tienda: el nombre de la tienda, no su dominio. "
             "porque: una frase corta que lo distinga de los demás (forma, suela, tejido, corte), sin publicidad."
-            + (f" Estos ya los he visto, busca otros: {'; '.join(evitar)}." if evitar else ""),
+            + (f" Estos ya los he visto, busca otros: {'; '.join(evitar)}." if evitar else "")
+            + (f" En estas tiendas no puedo comprobar si queda ni el precio; elige otras salvo que sea lo único bueno: {', '.join(cerradas)}." if cerradas else ""),
             PRODUCTOS, extra=("-c", 'web_search="live"'), limite=self.limite_busqueda)
         return [Producto(**p) for p in d["productos"]]
 

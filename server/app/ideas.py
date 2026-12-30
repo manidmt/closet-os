@@ -2,6 +2,7 @@
 import io
 import logging
 import tempfile
+from collections import Counter
 from dataclasses import dataclass, fields
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -23,6 +24,7 @@ log = logging.getLogger("closet.ideas")
 MAXIMO = 6
 CADUCAN = timedelta(days=30)  # precios y tallas cambian
 FOTOS_POR_PRODUCTO = 2
+POR_TIENDA = 2
 LADO_MINIMO = 200             # por debajo es una miniatura
 _COLUMNAS, _CELDA = 4, 300
 Busqueda = Literal["sin_buscar", "buscando", "listo", "nada", "fallo"]
@@ -52,7 +54,8 @@ def _idea(fila) -> Idea:
 
 
 def de(con, para: str) -> list[Idea]:
-    return [_idea(f) for f in con.execute(f"SELECT {_CAMPOS} FROM ideas WHERE para = ? ORDER BY precio IS NULL, precio, id", (para,))]
+    """Primero las que se pueden ver con su ropa; dentro, de menos a más precio."""
+    return [_idea(f) for f in con.execute(f"SELECT {_CAMPOS} FROM ideas WHERE para = ? ORDER BY sola DESC, precio IS NULL, precio, id", (para,))]
 
 
 def obtener(con, idea_id: int) -> Idea:
@@ -102,10 +105,19 @@ def _marcas(con) -> list[str]:
     return [f["marca"] for f in con.execute("SELECT marca FROM prendas WHERE estado = 'activa' AND marca IS NOT NULL GROUP BY marca ORDER BY COUNT(*) DESC, marca LIMIT 8")]
 
 
+def _tienda(url: str | None) -> str:
+    return (urlsplit(url or "").hostname or "").removeprefix("www.")
+
+
+def _cerradas(con) -> list[str]:
+    """Las que no han dejado abrir alguna ficha: mejor buscar en otras."""
+    return sorted({_tienda(f["enlace"]) for f in con.execute("SELECT enlace FROM ideas WHERE NOT comprobada AND enlace IS NOT NULL") if marca_de_url(f["enlace"]) not in RECHAZAN})
+
+
 # --- Trabajos --------------------------------------------------------------------
 
 def _buscar(ctx: Contexto, c: dict) -> None:
-    productos = ctx.ia.buscar_productos(c["que"], _marcas(ctx.con), c["evitar"])
+    productos = ctx.ia.buscar_productos(c["que"], _marcas(ctx.con), c["evitar"], _cerradas(ctx.con))
     if productos:
         with transaccion(ctx.con):
             # Aparte, para que entre una cosa y otra pueda pasar una foto del día, pero antes que las demás búsquedas
@@ -113,7 +125,8 @@ def _buscar(ctx: Contexto, c: dict) -> None:
 
 
 def _mirar(ctx: Contexto, c: dict) -> None:
-    vistos = [v for p in c["productos"] if (v := _comprobar(ctx, Producto(**p)))]
+    no_dejan: set[str] = set()
+    vistos = [v for p in c["productos"] if (v := _comprobar(ctx, Producto(**p), no_dejan))]
     buenas = _elegir(ctx, c["que"], vistos)
     if not buenas:
         return
@@ -143,16 +156,19 @@ def _segura(url: str | None) -> str | None:
     return url if urlsplit(url).scheme == "https" and urlsplit(url).hostname else None
 
 
-def _comprobar(ctx: Contexto, p: Producto) -> _Visto | None:
-    """Lo que dice la propia ficha manda sobre lo que contó la búsqueda. Si la tienda no deja entrar, no se insiste."""
+def _comprobar(ctx: Contexto, p: Producto, no_dejan: set[str]) -> _Visto | None:
+    """Lo que dice la propia ficha manda sobre lo que contó la búsqueda. A la tienda que no deja entrar no se vuelve: se apunta en `no_dejan`."""
     p.url, p.imagen = _segura(p.url), _segura(p.imagen)
     if p.url and marca_de_url(p.url) in RECHAZAN:  # ni sus páginas ni sus fotos: esas las pide el navegador del usuario
         return _Visto(p, False, []) if p.imagen else None
     urls, comprobada = [p.imagen], False
-    if p.url:
+    if p.url and _tienda(p.url) not in no_dejan:
         try:
             cruda = pagina.abrir(p.url, ctx.navegador)
-        except (TiendaBloquea, RuntimeError) as e:
+        except TiendaBloquea as e:
+            log.info("Sin comprobar %s: %s", p.url, e)
+            no_dejan.add(_tienda(p.url))
+        except RuntimeError as e:  # no ha cargado
             log.info("Sin comprobar %s: %s", p.url, e)
         except ValueError as e:
             log.info("Descartada %s: %s", p.url, e)
@@ -193,8 +209,13 @@ def _elegir(ctx: Contexto, que: str, vistos: list[_Visto]) -> list[_Visto]:
         for i, (v, foto) in enumerate(todas, 1):
             if (m := miradas.get(i)) and m.encaja and (not v.foto or m.sola and not v.sola):
                 v.foto, v.sola = foto, m.sola
-    buenas = [v for v in vistos if v.foto or not v.posibles]
-    return sorted(buenas, key=lambda v: (not v.sola, not v.comprobada))[:MAXIMO]
+    buenas = sorted((v for v in vistos if v.foto or not v.posibles), key=lambda v: (not v.comprobada, not v.sola))
+    cuantas, r = Counter(), []
+    for v in buenas:
+        cuantas[tienda := _tienda(v.producto.url) or v.producto.tienda] += 1
+        if cuantas[tienda] <= POR_TIENDA:
+            r.append(v)
+    return r[:MAXIMO]
 
 
 def _hoja(lista: list[bytes], destino: Path) -> None:

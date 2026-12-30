@@ -2,7 +2,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { pedir, type Prenda, type ResultadoAlta } from "../api";
+import { pedir, urlRecorte, type Prenda, type ResultadoAlta } from "../api";
 import { deCada, euros, usePedirIdeas, type Hueco, type Idea } from "../compras";
 import { diaCorto, useRefrescar } from "../datos";
 import { aTexto, Conjunto, type Mapa } from "./Conjunto";
@@ -38,7 +38,7 @@ export function Propuesta({ h, mapa }: { h: Hueco; mapa: Mapa }) {
   const quiere = h.deseadas.map((i) => mapa.get(i)).filter((p): p is Prenda => !!p);
   const buscar = usePedirIdeas();
   const [tocada, setTocada] = useState<number>();
-  const elegida = h.ideas.find((i) => i.id === tocada) ?? h.ideas.find((i) => i.sola) ?? h.ideas[0];
+  const elegida = h.ideas.find((i) => i.id === tocada) ?? h.ideas[0];
   const dibujable = elegida?.sola ? elegida : h.ideas.find((i) => i.sola);
   const conFoto = useMemo<Mapa>(() => (dibujable ? new Map([...mapa, [h.prenda.id, { ...h.prenda, nombre: dibujable.nombre, foto_outfit_id: dibujable.foto_id }]]) : mapa), [mapa, h.prenda, dibujable]);
   const buscando = h.busqueda === "buscando" || buscar.isPending;
@@ -52,7 +52,7 @@ export function Propuesta({ h, mapa }: { h: Hueco; mapa: Mapa }) {
         <ul aria-label={`Productos: ${h.prenda.nombre}`} className="-mx-[18px] flex gap-3 overflow-x-auto px-[18px] pb-1 lg:mx-0 lg:flex-wrap lg:px-0">{h.ideas.map((i) => (
           <li key={i.id} className="w-[132px] shrink-0 lg:w-[150px]">
             <button className="opcion flex h-full w-full flex-col !p-2 !text-left" aria-pressed={i === elegida} onClick={() => setTocada(i.id)}>
-              <span className="mb-2 flex h-[128px] w-full items-center justify-center"><FotoPrenda p={comoPrenda(i)} /></span>
+              <span className="mb-2 flex h-[128px] w-full items-center justify-center">{i.sola && i.foto_id ? <img src={urlRecorte(i.foto_id)} alt={i.nombre} loading="lazy" className="recortada max-h-full max-w-full object-contain" /> : <FotoPrenda p={comoPrenda(i)} />}</span>
               <span className="text-[15px] font-semibold">{i.precio != null ? euros(i.precio) : "Sin precio"}</span>
               <span className="break-words text-suave">{i.marca && i.marca !== i.tienda ? `${i.marca}, en ${i.tienda}` : i.tienda}</span>
             </button></li>))}</ul>

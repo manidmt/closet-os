@@ -87,8 +87,8 @@ class IAFalsa:
         self._apuntar("ficha", ref.ref, ref.color, *([pista] if pista else []))
         return self.fichas.get(ref.ref)
 
-    def buscar_productos(self, que, marcas, evitar):
-        self._apuntar("productos", que, marcas, evitar)
+    def buscar_productos(self, que, marcas, evitar, cerradas):
+        self._apuntar("productos", que, marcas, evitar, cerradas)
         return [replace(p) for p in self.productos]
 
     def mirar_productos(self, hoja, que, cuantos):
