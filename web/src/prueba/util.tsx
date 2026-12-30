@@ -3,6 +3,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
 import { vi } from "vitest";
 import type { Outfit, Prenda, PrendaDetalle } from "../api";
+import type { DiaSemana, Semana } from "../semana";
 import { App, crearCliente, crearRouter } from "../rutas";
 
 export const VOCABULARIO = {
@@ -20,6 +21,9 @@ export function prenda(id: number, d: Partial<Prenda> = {}): Prenda {
 export const detalle = (id: number, d: Partial<PrendaDetalle> = {}): PrendaDetalle => ({ ...prenda(id, d), fotos: [], siguiente: "completa", enlace_tienda: null, ...d });
 export const outfit = (id: number, d: Partial<Outfit> = {}): Outfit => ({ id, fecha: "2026-12-30", estado: "por_confirmar", foto_id: 90, procesado: true, ocasion: null, nota: null, aviso: null, prendas: [], detecciones: [], ...d });
 
+export const diaSemana = (fecha: string, d: Partial<DiaSemana> = {}): DiaSemana => ({ fecha, estado: "propuesta", outfit_id: null, prendas: [], titulo: null, motivo: null, avisos: [], casa: "Madrid", ciudad: "Madrid", ropa: [], tiempo: null, ...d });
+export const semana = (dias: DiaSemana[], d: Partial<Semana> = {}): Semana => ({ hoy: dias[0]?.fecha ?? "2026-12-30", casa: "Madrid", ciudad: "Madrid", tiempo: { estado: "bien", pedir: false }, dias, falta: [], sin_confirmar: [], viaje: null, ...d });
+
 type Respuesta = unknown | ((cuerpo: any, url: URL) => unknown);
 export const respuesta = (cuerpo: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(cuerpo), { status });
 
@@ -27,7 +31,7 @@ export const respuesta = (cuerpo: unknown, status = 200) => new Response(status 
 export function servidor(rutas: Record<string, Respuesta>) {
   const pedidas: { metodo: string; ruta: string; cuerpo: any }[] = [];
   const base: Record<string, Respuesta> = {
-    "GET /api/vocabulario": VOCABULARIO, "GET /api/casas": { casas: ["Pueblo", "Playa", "Madrid"], actual: "Madrid" }, "GET /api/prendas": [], "GET /api/dias": [], "GET /api/trabajos": [], "GET /api/sugerencias": { outfits: [], pensando: false, aviso: null }, ...rutas,
+    "GET /api/vocabulario": VOCABULARIO, "GET /api/casas": { casas: ["Pueblo", "Playa", "Madrid"], actual: "Madrid" }, "GET /api/prendas": [], "GET /api/dias": [], "GET /api/trabajos": [], "GET /api/sugerencias": { outfits: [], pensando: false, aviso: null }, "GET /api/semana": semana([]), "GET /api/maleta": null, "GET /api/casas/ciudades": { Pueblo: null, Playa: null, Madrid: "Madrid" }, ...rutas,
   };
   vi.stubGlobal("fetch", vi.fn(async (destino: string, op: RequestInit = {}) => {
     const url = new URL(destino, "http://localhost");

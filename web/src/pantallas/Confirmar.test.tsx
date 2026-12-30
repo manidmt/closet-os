@@ -77,3 +77,19 @@ test("un accesorio que no se parece a nada mío viene saltado", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Confirmar" }));
   await waitFor(() => expect(enviado().decisiones[1]).toEqual({ deteccion_id: 9, accion: "saltar", prenda_id: null }));
 });
+
+test("la foto sustituye a lo que se apuntó esa mañana, si no se dice lo contrario", async () => {
+  const pedidas = servidor({ "GET /api/dias/1": outfit(1, { detecciones: [clara] }), "GET /api/prendas": ARMARIO, "POST /api/dias/1/confirmar": outfit(1, { estado: "puesto" }),
+    "GET /api/dias": [outfit(1), outfit(9, { estado: "puesto", foto_id: null, prendas: [2] }), outfit(10, { estado: "puesto", foto_id: 91, prendas: [3] })] });
+  abrir("/dia/1");
+  expect(await screen.findByRole("checkbox", { name: /Quitar lo que ya habías apuntado/ })).toBeChecked();
+  await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+  await waitFor(() => expect(pedidas.find((p) => p.metodo === "POST")?.cuerpo.sustituye).toEqual([9]));
+});
+
+test("un plan ya pasado se abre como lista, sin hablar de fotos", async () => {
+  dia({ estado: "planificado", foto_id: null, prendas: [1, 2], fecha: "2020-01-02" });
+  expect(await screen.findByRole("heading", { name: "Lo que pensabas ponerte" })).toBeVisible();
+  expect(screen.queryByText(/No he reconocido/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Me lo puse" })).toBeEnabled();
+});

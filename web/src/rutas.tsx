@@ -8,8 +8,10 @@ import { Alta } from "./pantallas/Alta";
 import { Armario } from "./pantallas/Armario";
 import { Confirmar } from "./pantallas/Confirmar";
 import { Hoy } from "./pantallas/Hoy";
+import { Maleta } from "./pantallas/Maleta";
 import { Outfits, type BusquedaOutfits } from "./pantallas/Outfits";
 import { Prenda } from "./pantallas/Prenda";
+import { Semana } from "./pantallas/Semana";
 import { vaciarCola } from "./subidas";
 
 /** Las fotos que quedaron sin enviar salen al abrir, al volver la conexión y al volver a la app. */
@@ -45,6 +47,7 @@ function Marco() {
     </div>);
 }
 
+const unDia = (s: Record<string, unknown>): { dia?: string } => (/^\d{4}-\d{2}-\d{2}$/.test(String(s.dia ?? "")) ? { dia: String(s.dia) } : {});
 const raiz = createRootRoute({ component: Marco, notFoundComponent: () => <main className="pantalla"><h1>Aquí no hay nada</h1><Link to="/" className="underline">Ir a Hoy</Link></main> });
 const rutas = raiz.addChildren([
   createRoute({ getParentRoute: () => raiz, path: "/", component: Hoy }),
@@ -55,8 +58,10 @@ const rutas = raiz.addChildren([
   createRoute({
     getParentRoute: () => raiz, path: "/outfits", component: Outfits,
     validateSearch: (s: Record<string, unknown>): BusquedaOutfits => ({
-      ...(s.ver === "sugeridos" || s.ver === "llevados" ? { ver: s.ver } : {}), ...(/^\d+(-\d+)*$/.test(String(s.p ?? "")) ? { p: String(s.p) } : {}) }),
+      ...(s.ver === "sugeridos" || s.ver === "llevados" ? { ver: s.ver } : {}), ...(/^\d+(-\d+)*$/.test(String(s.p ?? "")) ? { p: String(s.p) } : {}), ...unDia(s) }),
   }),
+  createRoute({ getParentRoute: () => raiz, path: "/semana", component: Semana, validateSearch: unDia }),
+  createRoute({ getParentRoute: () => raiz, path: "/maleta", component: Maleta }),
   createRoute({ getParentRoute: () => raiz, path: "/prenda/$id", component: Prenda }),
   createRoute({ getParentRoute: () => raiz, path: "/alta", component: Alta, validateSearch: (s: Record<string, unknown>): { prenda?: number } => (Number(s.prenda) > 0 ? { prenda: Number(s.prenda) } : {}) }),
   createRoute({ getParentRoute: () => raiz, path: "/dia/$id", component: Confirmar }),
