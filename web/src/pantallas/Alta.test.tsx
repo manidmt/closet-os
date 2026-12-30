@@ -103,3 +103,19 @@ test("lo que manda el marcador no se guarda hasta pulsar", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
   await waitFor(() => expect(pedidas.find((x) => x.metodo === "POST")?.cuerpo).toEqual({ ...p, forzar: false }));
 });
+
+test("a medio alta se puede decir que aún no es mía", async () => {
+  const pedidas = servidor({ "GET /api/prendas/9": detalle(9, { estado: "borrador", papel: "abajo" }), "GET /api/prendas/9/equivalentes": [], "POST /api/compras/9/desear": prenda(9, { estado: "deseada" }) });
+  const router = abrir("/alta?prenda=9");
+  await userEvent.click(await screen.findByRole("button", { name: "Aún no la tengo: ¿me la compro?" }));
+  await waitFor(() => expect(router.state.location.href).toBe("/compras?prenda=9"));
+  expect(pedidas.filter((p) => p.metodo !== "GET").map((p) => p.ruta)).toEqual(["/api/compras/9/desear"]);
+});
+
+test("si estaba entre las deseadas no dice que ya la tienes", async () => {
+  servidor({ "POST /api/altas": { ...vacio, ya_existe: [prenda(2, { nombre: "Balloon caqui", estado: "deseada" })] } });
+  abrir("/alta");
+  await userEvent.type(await screen.findByLabelText("Referencia o enlace"), "4860/106/505{Enter}");
+  expect(await screen.findByText("La tenías entre las deseadas")).toBeVisible();
+  expect(screen.queryByText("Ya la tienes")).toBeNull();
+});

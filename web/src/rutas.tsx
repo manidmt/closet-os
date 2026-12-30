@@ -6,6 +6,7 @@ import { CAMPOS, type FiltrosArmario } from "./componentes/Filtros";
 import { useFotosPendientes, useRefrescar } from "./datos";
 import { Alta } from "./pantallas/Alta";
 import { Armario } from "./pantallas/Armario";
+import { Compras, leerBusqueda } from "./pantallas/Compras";
 import { Confirmar } from "./pantallas/Confirmar";
 import { Hoy } from "./pantallas/Hoy";
 import { Look } from "./pantallas/Look";
@@ -67,6 +68,7 @@ const rutas = raiz.addChildren([
   createRoute({ getParentRoute: () => raiz, path: "/maleta", component: Maleta }),
   createRoute({ getParentRoute: () => raiz, path: "/prenda/$id", component: Prenda }),
   createRoute({ getParentRoute: () => raiz, path: "/alta", component: Alta, validateSearch: (s: Record<string, unknown>): { prenda?: number } => (Number(s.prenda) > 0 ? { prenda: Number(s.prenda) } : {}) }),
+  createRoute({ getParentRoute: () => raiz, path: "/compras", component: Compras, validateSearch: leerBusqueda }),
   createRoute({ getParentRoute: () => raiz, path: "/dia/$id", component: Confirmar }),
   createRoute({ getParentRoute: () => raiz, path: "/looks", component: Looks }),
   createRoute({ getParentRoute: () => raiz, path: "/look/$id", component: Look }),

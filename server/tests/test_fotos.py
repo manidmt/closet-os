@@ -1,4 +1,6 @@
 import io
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
@@ -65,3 +67,16 @@ def test_caja_fuera_de_la_imagen_se_ajusta(con):
 def test_algo_que_no_es_imagen_se_rechaza(con):
     with pytest.raises(ValueError, match="imagen"):
         guardar(con, b"<html>403</html>", "plano", "tienda")
+
+
+def test_dos_pantallas_pidiendo_la_misma_miniatura_a_la_vez(con):
+    f = guardar(con, hacer_jpg((640, 800)), "puesta", "tienda")
+    juntos = threading.Barrier(2, timeout=5)
+
+    def hacer(im, destino):
+        im.save(destino, "WEBP")
+        juntos.wait()  # las dos la tienen escrita antes de que ninguna la coloque
+
+    with ThreadPoolExecutor(2) as hilos:
+        rutas = [t.result() for t in [hilos.submit(fotos._derivada, f, "x.webp", hacer) for _ in range(2)]]
+    assert rutas[0] == rutas[1] and Image.open(rutas[0]).size == (640, 800)

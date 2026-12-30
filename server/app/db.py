@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 ESQUEMA = Path(__file__).with_name("esquema.sql")
-VERSION = 5
+VERSION = 6
 CASAS = ("Pueblo", "Playa", "Madrid")
 
 
@@ -25,8 +25,8 @@ def conectar(ruta: Path) -> sqlite3.Connection:
         _sin_reutilizar_numeros(con)
     if con.execute("PRAGMA user_version").fetchone()[0] == 2:
         _tono_por_foto(con)
-    if con.execute("PRAGMA user_version").fetchone()[0] in (3, 4):
-        con.executescript(ESQUEMA.read_text())  # versiones 4 y 5: solo añaden tablas
+    if con.execute("PRAGMA user_version").fetchone()[0] in (3, 4, 5):
+        con.executescript(ESQUEMA.read_text())  # de la 4 a la 6 solo se añaden tablas
         con.execute(f"PRAGMA user_version = {VERSION}")
     return con
 

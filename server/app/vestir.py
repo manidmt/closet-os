@@ -70,6 +70,8 @@ def abrigo(p: Prenda) -> float:
     base = _ABRIGO.get(p.tipo or "", {"capa": 3, "arriba": 2, "abajo": 1}.get(p.papel or "", 0))
     if p.papel == "arriba" and _dice(p, "manga larga|cuello vuelto"):
         base += 0.5
+    if p.tipo == "cazadora" and _dice(p, "cortavientos|chubasquero|impermeable|softshell"):
+        base = 1.5  # para el viento o el agua: abriga lo que una camisa
     return base + (0 if p.papel == "calzado" or not base else {"fino": -0.5, "grueso": 1}.get(p.grosor or "", 0))
 
 

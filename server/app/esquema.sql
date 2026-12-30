@@ -114,3 +114,7 @@ CREATE TABLE IF NOT EXISTS looks (
   elegidas TEXT NOT NULL DEFAULT '{}', -- lo que ha cambiado el usuario: zona -> prenda, o null para no llevar nada
   creado TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS pautas (
+  nombre TEXT PRIMARY KEY, texto TEXT NOT NULL DEFAULT '',
+  reglas TEXT NOT NULL -- {"si": {"tono": [...], ...}, "no": {...}}
+);

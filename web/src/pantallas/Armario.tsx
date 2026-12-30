@@ -12,6 +12,7 @@ export function Armario() {
   return (
     <main className="pantalla">
       <Cabecera titulo="Armario"><span className="flex items-baseline gap-4">{data && <span className="dato">{data.length === 1 ? "1 prenda" : `${data.length} prendas`}</span>}<Link to="/resumen" search={{}} className="py-2 underline">Tu año</Link></span></Cabecera>
+      <Link to="/compras" search={{ ver: "falta" }} className="-mt-3 self-start py-1 underline">Qué me falta y qué me compro</Link>
       <Filtros filtros={filtros} cambiar={(f) => void ir({ to: "/armario", search: { ...f }, replace: true })} />
       <Aviso error={error} />
       {isPending && !error && <Cargando />}

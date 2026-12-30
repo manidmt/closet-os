@@ -157,6 +157,8 @@ def cambiar_estado(con, prenda_id: int, estado: str) -> Prenda:
         raise ValueError(f"estado: opciones {', '.join(ESTADOS)}")
     antes = obtener(con, prenda_id).estado
     con.execute("UPDATE prendas SET estado = ? WHERE id = ?", (estado, prenda_id))
+    if estado == "activa" and antes == "deseada" and not obtener(con, prenda_id).casa:  # hasta ahora no estaba en ninguna
+        anotar(con, prenda_id, {"casa": casa_actual(con)})
     if estado == "activa" != antes:
         trabajos.programar(con, "sugerir_outfits", datetime.now() + CALMA)
     return obtener(con, prenda_id)

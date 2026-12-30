@@ -166,6 +166,14 @@ def test_el_abrigo_se_elige_para_todo_el_viaje_no_para_el_primer_dia(con):
     assert [p.nombre for i in v.prendas if (p := prendas.obtener(con, i)).papel == "capa"] == ["parka"]
 
 
+def test_con_frio_de_verdad_no_se_va_solo_con_el_cortavientos(con):
+    """Con su armario metía el cortavientos como único abrigo para noches de -1°."""
+    meter(con, "jersey azul", "jersey gris", "sudadera", "negro", "vaquero", "deportivas", "plumífero")
+    prendas.crear(con, {"nombre": "Cortavientos Ripstop", "tipo": "cazadora", "grosor": "fino", "tono_hex": "#a02c2c", "casa": "Madrid"}, "usuario", estado="activa")
+    v = maleta.crear(con, IDA, VUELTA, casa="Pueblo", tiempos=dias(DiaTiempo(11, 1, 7.0, "sol", 0, 0)))
+    assert "plumífero" in [prendas.obtener(con, i).nombre for i in v.prendas]
+
+
 def test_elegir_no_deja_la_base_cogida(con, ropa, monkeypatch):
     """Vestir un viaje largo tarda: mientras, el trabajador tiene que poder escribir."""
     visto = []

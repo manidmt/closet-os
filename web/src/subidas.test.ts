@@ -47,3 +47,10 @@ test("las altas llevan su modo", async () => {
   await vaciarCola();
   expect(pedidas[0].cuerpo).toMatchObject({ modo: "etiqueta", prenda_id: "4" });
 });
+
+test("la foto de algo que aún no se tiene va a compras, no al alta", async () => {
+  const pedidas = servidor({ "POST /api/compras/foto": { prenda: null } });
+  await encolarFoto(foto(), "compra", { modo: "captura" });
+  expect(await vaciarCola()).toMatchObject({ pendientes: 0 });
+  expect(pedidas).toMatchObject([{ ruta: "/api/compras/foto", cuerpo: { modo: "captura" } }]);
+});

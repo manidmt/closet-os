@@ -57,6 +57,7 @@ function Montado({ l, mapa, casa }: { l: TipoLook; mapa: Mapa; casa?: string }) 
       {l.avisos.map((a) => <p key={a.texto} className="mt-1.5 text-duda">{a.texto}</p>)}
     </div>
     {completo && <Link to="/outfits" search={{ p: aTexto(l.prendas) }} className="boton">Abrirlo en la ruleta</Link>}
+    {l.falta.length > 0 && <p>¿Has visto algo así en una tienda? <Link to="/compras" search={{}} className="underline">Mira si te lo compras</Link></p>}
     <Aviso error={cambiar.error} />
     {l.piezas.map((p) => <Fila key={p.zona} p={p} mapa={mapa} ocupado={cambiar.isPending} elegir={(id) => cambiar.mutate({ zona: p.zona, prenda_id: id })} buscar={() => setBuscando(p)} />)}
     {l.extras.length > 0 && <section className="linea !gap-1.5">

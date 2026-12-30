@@ -221,6 +221,12 @@ def _encolar_referencia(ctx: Contexto, prenda_id: int, ref: Referencia, pista: s
 def _encolar_analisis(ctx: Contexto, prenda_id: int) -> None:
     if foto_id := prendas.obtener(ctx.con, prenda_id).foto_id:
         trabajos.encolar(ctx.con, "analizar_prenda", {"prenda_id": prenda_id, "foto_id": foto_id}, f"analizar:{prenda_id}:{foto_id}")
+    if prendas.obtener(ctx.con, prenda_id).estado != "deseada":  # para decidir una compra basta la principal; las demás gastan cupo
+        medir_las_demas(ctx, prenda_id)
+
+
+def medir_las_demas(ctx: Contexto, prenda_id: int) -> None:
+    foto_id = prendas.obtener(ctx.con, prenda_id).foto_id
     # Si la principal se analizó antes de guardar el tono de cada foto, solo le falta la medida
     ya = ctx.con.execute("SELECT 1 FROM trabajos WHERE clave = ? AND estado = 'hecho'", (f"analizar:{prenda_id}:{foto_id}",)).fetchone()
     for f in ctx.con.execute("SELECT id FROM fotos WHERE prenda_id = ? AND clase IN ('plano', 'puesta') AND procedencia != 'ia' AND tono_hex IS NULL AND id IS NOT ?", (prenda_id, None if ya else foto_id)).fetchall():

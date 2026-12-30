@@ -13,7 +13,7 @@ from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-from . import altas, db, fotos, looks, mcp_semana, outfits, prendas, resumen, sugerencias
+from . import altas, compras, db, estilos, fotos, looks, mcp_semana, outfits, prendas, resumen, sugerencias
 from .config import Ajustes, cargar
 from .db import transaccion
 from .trabajador import Contexto
@@ -102,6 +102,50 @@ def crear_servidor(ajustes: Ajustes) -> MCPServer:
         with abierta() as con:
             sugerencias.proponer(con, prenda_ids, titulo, motivo)
         return {"guardado": True}
+
+    @s.tool(annotations=ESCRIBE)
+    def me_lo_compro(texto: str | None = None, prenda_id: int | None = None) -> dict:
+        """Si a una prenda que aún no tiene le sacaría partido: cada cuántos días saldría, con qué pega y si ya tiene algo casi igual.
+
+        texto: referencia o enlace de tienda; la guarda como deseada y se completa sola, así que vuelve a preguntar con su prenda_id si faltan datos.
+        «cada» es la medida que cuenta; el número de outfits a secas engaña. Un «no» es tan buena respuesta como un «sí»."""
+        with abierta() as con:
+            if (texto is None) == (prenda_id is None):
+                raise ValueError("Hace falta texto o prenda_id, uno de los dos")
+            if texto is not None:
+                ctx = Contexto(con, ajustes, None)
+                r = compras.desear_alta(ctx, altas.desde_texto(ctx, texto))
+                if not r.prenda:
+                    return {"ya_existe": [_resumen(p) for p in r.ya_existe], "colores": [c for c, _ in r.colores]}
+                prenda_id = r.prenda.id
+            v = compras.veredicto(con, prenda_id, date.today())
+            nombres = {p.id: p.nombre for p in prendas.buscar(con, estado=None)}
+            return {"prenda": _resumen(prendas.obtener(con, prenda_id)), **{c: getattr(v, c) for c in ("valor", "titulo", "frase", "motivos", "cada", "abre", "faltan")},
+                    "parecidas": [{**asdict(x), "nombre": nombres.get(x.id)} for x in v.parecidas], "no_pega": [{**asdict(x), "nombre": nombres.get(x.id)} for x in v.no_pega],
+                    "ejemplos": [[{"id": i, "nombre": nombres.get(i)} for i in e] for e in v.ejemplos], "estilo": [asdict(e) for e in v.estilo]}
+
+    @s.tool(annotations=LEE)
+    def que_me_falta() -> dict:
+        """Las compras que más usaría con la ropa que tiene, por orden, y las zonas donde ya va servido. Sale de un catálogo de básicos: no son productos de ninguna tienda."""
+        with abierta() as con:
+            q = compras.que_falta(con, date.today())
+        return {"huecos": [{"prenda": h.prenda.nombre, "zona": h.zona, "porque": h.porque, "cada": h.cada, "deseadas": h.deseadas} for h in q.huecos], "servido": [asdict(x) for x in q.servido], "epocas": q.epocas}
+
+    @s.tool(annotations=LEE)
+    def ver_estilo(nombre: str = "Old money") -> dict:
+        """Una pauta de estilo, qué prendas suyas encajan y por qué, y qué piezas le faltan. propuesta=true: es la de partida y el usuario aún no la ha hecho suya."""
+        with abierta() as con:
+            e = compras.mi_estilo(con, nombre, date.today())
+            nombres = {p.id: p.nombre for p in prendas.buscar(con)}
+            otros = [p.nombre for p in estilos.listar(con)]
+        return {"pauta": asdict(e.pauta), "tienes": [{**asdict(x), "nombre": nombres.get(x.id)} for x in e.tienes],
+                "falta": [{"prenda": h.prenda.nombre, "porque": h.porque, "cada": h.cada} for h in e.falta], "estilos": otros}
+
+    @s.tool(annotations=ESCRIBE)
+    def guardar_estilo(nombre: str, texto: str, si: dict[str, list[str]], no: dict[str, list[str]]) -> dict:
+        """Escribe una pauta entera (sustituye la que hubiera). si y no: listas por tipo, tono, tejido, corte y logo, con el vocabulario de las prendas. Solo con lo que haya dicho el usuario."""
+        with abierta() as con:
+            return asdict(estilos.guardar(con, nombre, texto, si, no))
 
     @s.tool(annotations=LEE)
     def historial(desde: date, hasta: date) -> dict:

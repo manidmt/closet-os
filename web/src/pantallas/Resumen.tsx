@@ -19,7 +19,8 @@ const diaYMes = (iso: string) => deISO(iso).toLocaleDateString("es-ES", { day: "
 function Calendario({ r, mapa }: { r: Datos; mapa: Mapa }) {
   const pocos = r.dias < 5;
   const [dia, setDia] = useState(pocos ? r.calendario.at(-1)!.fecha : null);
-  const elegido = r.calendario.find((d) => d.fecha === dia);
+  const cual = r.calendario.findIndex((d) => d.fecha === dia);
+  const elegido = r.calendario[cual];
   const dias = new Map(r.calendario.map((d) => [d.fecha, d.prendas]));
   const primero = r.calendario[0].fecha;
   const fila = "grid grid-cols-[1.9rem_repeat(31,minmax(0,1fr))] gap-x-[2px]";
@@ -39,7 +40,9 @@ function Calendario({ r, mapa }: { r: Datos; mapa: Mapa }) {
     </div>
     {elegido ? <div className="mt-2 grid grid-cols-[minmax(0,170px)_1fr] items-center gap-5" role="status"><Conjunto ids={elegido.prendas} mapa={mapa} />
       <div><p className="font-semibold">{mayuscula(diaYMes(elegido.fecha))}</p>{r.dias === 1 && <p>De momento, tu año es esto.</p>}
-        <ul className="mt-1 text-sm text-suave">{elegido.prendas.map((i) => <li key={i}>{nombre(mapa.get(i))}</li>)}</ul></div></div>
+        <ul className="mt-1 text-sm text-suave">{elegido.prendas.map((i) => <li key={i}>{nombre(mapa.get(i))}</li>)}</ul>
+        {/* En el móvil las casillas son estrechas: si no aciertas, te mueves desde aquí */}
+        {r.calendario.length > 1 && <div className="mt-2 flex gap-2.5"><button className="sec" disabled={!cual} onClick={() => setDia(r.calendario[cual - 1].fecha)}>Anterior</button><button className="sec" disabled={cual === r.calendario.length - 1} onClick={() => setDia(r.calendario[cual + 1].fecha)}>Siguiente</button></div>}</div></div>
       : <p className="dato">Toca un día para ver qué llevabas.</p>}
   </>;
 }

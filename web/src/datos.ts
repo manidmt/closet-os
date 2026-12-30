@@ -1,6 +1,6 @@
 /** Consultas compartidas entre pantallas. */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { consulta, pedir, type Casas, type Mirada, type Outfit, type Prenda, type PrendaDetalle, type Sugerencias, type Vocabulario } from "./api";
 import { bajarFotosDeTienda, haFallado } from "./fotosTienda";
 
@@ -35,7 +35,21 @@ export const useMirada = (ids: number[]) => useQuery({ queryKey: ["mirada", ids]
 /** Tras cualquier cambio en prendas o días, que todo lo que los enseñe se refresque. */
 export function useRefrescar() {
   const cliente = useQueryClient();
-  return () => Promise.all(["prendas", "prenda", "dias", "dia", "equivalentes", "sugerencias", "mirada", "semana", "maleta", "looks", "look", "resumen"].map((k) => cliente.invalidateQueries({ queryKey: [k] })));
+  return () => Promise.all(["prendas", "prenda", "dias", "dia", "equivalentes", "sugerencias", "mirada", "semana", "maleta", "looks", "look", "resumen", "compras", "estilos"].map((k) => cliente.invalidateQueries({ queryKey: [k] })));
+}
+
+/** Trae las fotos que la tienda solo da al navegador. Devuelve si la tienda se ha negado. */
+export function useTraerFotos(p?: PrendaDetalle) {
+  const refrescar = useRefrescar();
+  const [fallo, setFallo] = useState(false);
+  useEffect(() => {
+    if (p?.siguiente !== "bajar_fotos") return;
+    if (haFallado(p)) return setFallo(true);
+    let vivo = true;
+    bajarFotosDeTienda(p).catch(() => 0).then(async (n) => { if (!vivo) return; if (n) await refrescar(); if (haFallado(p)) setFallo(true); });
+    return () => { vivo = false; };
+  }, [p?.siguiente, p?.fotos_pendientes.length]);
+  return fallo;
 }
 
 /** Con la app abierta, baja en segundo plano las fotos que la tienda no da al servidor. */
