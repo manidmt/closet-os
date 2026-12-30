@@ -191,6 +191,8 @@ def ver_maleta(con, hoy: date, ahora: datetime) -> dict | None:
             "tiempo": _estado_tiempo(con, sitios, ahora) if sitios else None}
 
 
-def olvidar(con, v: maleta.Viaje) -> None:
-    """Al meter algo nuevo en la maleta, sus días se vuelven a pensar."""
-    con.execute("DELETE FROM semana_propuestas WHERE fecha BETWEEN ? AND ?", (v.ida.isoformat(), v.vuelta.isoformat()))
+def editar_maleta(con, viaje_id: int, *, quitar: list[int], poner: list[int]) -> None:
+    with transaccion(con):
+        v = maleta.editar(con, viaje_id, quitar=quitar, poner=poner)
+        if poner:  # para que lo nuevo tenga sitio, los días del viaje se vuelven a pensar; al quitar, solo los que lo llevaban
+            con.execute("DELETE FROM semana_propuestas WHERE fecha BETWEEN ? AND ?", (v.ida.isoformat(), v.vuelta.isoformat()))

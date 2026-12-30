@@ -13,7 +13,7 @@ from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-from . import altas, db, fotos, outfits, prendas, sugerencias
+from . import altas, db, fotos, mcp_semana, outfits, prendas, sugerencias
 from .config import Ajustes, cargar
 from .db import transaccion
 from .trabajador import Contexto
@@ -105,7 +105,7 @@ def crear_servidor(ajustes: Ajustes) -> MCPServer:
 
     @s.tool(annotations=LEE)
     def historial(desde: date, hasta: date) -> dict:
-        """Lo que se puso entre dos fechas."""
+        """Lo que se puso entre dos fechas. Solo cuenta lo que tiene estado «puesto»; «planificado» es lo que pensaba ponerse."""
         with abierta() as con:
             return {"dias": [
                 {"id": o.id, "fecha": o.fecha.isoformat(), "estado": o.estado, "ocasion": o.ocasion, "nota": o.nota,
@@ -122,6 +122,7 @@ def crear_servidor(ajustes: Ajustes) -> MCPServer:
         return {"total": len(lista), "por_papel": dict(Counter(p.papel or "sin papel" for p in lista)), "por_casa": dict(Counter(p.casa or "sin casa" for p in lista)),
                 "mas_usadas": [corta(p) for p in por_uso[:10]], "menos_usadas": [corta(p) for p in reversed(por_uso[-10:])], "sin_usar": [corta(p) for p in olvidadas]}
 
+    mcp_semana.registrar(s, abierta)
     return s
 
 
