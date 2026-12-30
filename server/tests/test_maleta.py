@@ -156,3 +156,20 @@ def test_la_prevision_de_una_casa_es_la_de_su_ciudad(con, ropa):
     assert v.lugar is None
     tiempo.poner_ciudad(con, "Pueblo", "Segovia", 37.19, -3.61)
     assert maleta.vivo(con).lugar.nombre == "Segovia"
+
+
+def test_el_abrigo_se_elige_para_todo_el_viaje_no_para_el_primer_dia(con):
+    meter(con, "jersey azul", "jersey gris", "sudadera", "negro", "vaquero", "deportivas", "parka")
+    prendas.crear(con, {"nombre": "Cortavientos", "tipo": "cazadora", "grosor": "fino", "tono_hex": "#1e2943", "casa": "Madrid"}, "usuario", estado="activa")
+    t = dias(LLUVIA) | {IDA: DiaTiempo(17, 11, 14.0, "lluvia", 90, 5)}   # el primero, suave; el resto, frío
+    v = maleta.crear(con, IDA, VUELTA, casa="Pueblo", tiempos=t)
+    assert [p.nombre for i in v.prendas if (p := prendas.obtener(con, i)).papel == "capa"] == ["parka"]
+
+
+def test_elegir_no_deja_la_base_cogida(con, ropa, monkeypatch):
+    """Vestir un viaje largo tarda: mientras, el trabajador tiene que poder escribir."""
+    visto = []
+    de_verdad = maleta._elegir
+    monkeypatch.setattr(maleta, "_elegir", lambda c, *a: visto.append(c.in_transaction) or de_verdad(c, *a))
+    maleta.crear(con, IDA, VUELTA, casa="Pueblo")
+    assert visto == [False]

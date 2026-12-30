@@ -26,7 +26,7 @@ PEGAS = {
     "repite_outfit": "Repites outfit esta semana",
     "chirria": "Hay algo que no pega",
 }
-COSTE_PEGA = {"temporada": 60, "ante": 60, "frio": 50, "calor": 50, "lluvia": 25}  # las demás, 40
+COSTE_PEGA = {"temporada": 60, "ante": 90, "frio": 50, "calor": 50, "lluvia": 25}  # las demás, 40
 CERCA = 7                                                     # días en los que se nota que una prenda se repite
 REPETIR = {"arriba": 10, "abajo": 5, "calzado": 3, "capa": 0.5}  # partido por los días que hace
 TOPE = {"arriba": 16, "abajo": 8, "calzado": 7, "capa": 7}    # con mucha ropa, solo compiten las mejores de cada zona
@@ -47,6 +47,7 @@ class Dia:
 class Eleccion:
     prendas: list[int]
     pegas: set[str]
+    coste: float = 0
 
 
 Usados = dict[date, list[list[int]]]  # lo que se ha llevado o se va a llevar cada día
@@ -145,9 +146,9 @@ class Vestidor:
             clave = clave_de(p.id for p in prendas)
             if clave not in saltar and clave not in self.no:
                 opciones.append((sum(sueltas[p.id] for p in prendas) + c.coste_junto(prendas, clave), clave, prendas))
-        for _, _, prendas in sorted(opciones, key=lambda o: o[:2]):
+        for coste, _, prendas in sorted(opciones, key=lambda o: o[:2]):
             if self._pega_bien(prendas):
-                return Eleccion([p.id for p in colocadas(prendas)], c.pegas(prendas))
+                return Eleccion([p.id for p in colocadas(prendas)], c.pegas(prendas), coste)
         return None
 
 
@@ -180,6 +181,8 @@ class _Contexto:
         coste += 40 * (p.papel in ("arriba", "abajo") and 1 in self.usos[p.id])
         coste += COSTE_PEGA["temporada"] * self._fuera_de_epoca(p)
         coste += COSTE_PEGA["ante"] * (self.moja and de_ante(p))
+        coste += 3 * (self.moja and p.papel == "capa" and not aguanta_agua(p))
+        coste += 3 * (self.sensacion < 11 and p.papel == "arriba" and abrigo(p) < 2)  # en camiseta bajo el abrigo se pasa frío al quitárselo
         coste += 3 * (p.papel == "calzado" and p.formalidad == 1)  # lo de correr, para correr
         dias = (self.d.fecha - date.fromisoformat(p.ultimo_uso)).days if p.ultimo_uso else 60
         return coste - min(max(dias, 0), 60) / 60  # algo de ventaja para lo que lleva tiempo sin salir

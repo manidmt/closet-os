@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { pedir, type Papel, type Prenda } from "../api";
+import { pedir, urlRecorte, type Papel, type Prenda } from "../api";
 import { BuscarCiudad } from "../componentes/BuscarCiudad";
 import type { Mapa } from "../componentes/Conjunto";
 import { Dias } from "../componentes/Dias";
@@ -48,11 +48,13 @@ function Nueva({ actual, casas }: { actual: string; casas: string[] }) {
   </div>;
 }
 
+const Mini = ({ p }: { p: Prenda }) => (p.foto_outfit_id ? <img src={urlRecorte(p.foto_outfit_id)} alt="" loading="lazy" className="recortada max-h-full max-w-full object-contain" /> : <FotoPrenda p={p} />);
+
 /** Una fila con su casilla, la foto y lo que se le puede hacer. */
 function Fila({ p, marcada, alMarcar, ocupado, children }: { p: Prenda; marcada: boolean; alMarcar: (si: boolean) => void; ocupado?: boolean; children?: React.ReactNode }) {
   return <li className="flex items-center gap-2 border-b border-linea py-2">
     <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3"><input type="checkbox" className="size-5 shrink-0 accent-tinta" aria-label={p.nombre ?? "Prenda"} checked={marcada} disabled={ocupado} onChange={(e) => alMarcar(e.target.checked)} />
-      <span className="flex h-14 w-12 shrink-0 items-center justify-center"><FotoPrenda p={p} /></span><span className="min-w-0 leading-tight">{p.nombre ?? "Sin nombre"}</span></label>{children}</li>;
+      <span className="flex h-14 w-12 shrink-0 items-center justify-center"><Mini p={p} /></span><span className="min-w-0 leading-tight">{p.nombre ?? "Sin nombre"}</span></label>{children}</li>;
 }
 
 function Preparando({ m, mapa, prendas }: { m: Datos; mapa: Mapa; prendas: Prenda[] }) {
@@ -70,19 +72,21 @@ function Preparando({ m, mapa, prendas }: { m: Datos; mapa: Mapa; prendas: Prend
   const ocupado = editar.isPending || llegar.isPending;
   const toca = hoy() >= m.ida;
   const irme = () => (m.prendas.length && m.marcadas.length < m.prendas.length ? setSaliendo(true) : llegar.mutate(m.prendas));
+  const salir = saliendo ? <div className="linea"><p className="font-semibold">{m.marcadas.length ? `Has marcado ${m.marcadas.length} de ${m.prendas.length}. ¿Qué te has llevado?` : "No has marcado nada. ¿Qué te has llevado?"}</p>
+      <div className="flex flex-wrap gap-2"><button className="sec" disabled={ocupado} onClick={() => llegar.mutate(m.prendas)}>Todo</button>{m.marcadas.length > 0 ? <button className="sec" disabled={ocupado} onClick={() => llegar.mutate(m.marcadas)}>Solo lo marcado</button> : <button className="sec" disabled={ocupado} onClick={() => llegar.mutate([])}>Nada</button>}<button className="p-2 text-suave" onClick={() => setSaliendo(false)}>Todavía no</button></div></div>
+      : <button className={toca ? "boton" : "sec justify-center"} disabled={ocupado} onClick={irme}>Ya estoy allí</button>;
   return <>
     <Aviso error={marcar.error ?? editar.error ?? llegar.error ?? borrar.error} />
     <div className="grid gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:gap-14">
       <section className="flex flex-col gap-3">
         <h2 className="text-lg">{prendasTexto(lleva.length)} {lleva.length === 1 ? "da" : "dan"} para {cuantas(m.outfits, "outfit", "outfits")}</h2>
+        {toca && salir /* el día de la ida, lo primero */}
         <ul aria-label="Qué meter">{lleva.map((p) => <Fila key={p.id} p={p} marcada={m.marcadas.includes(p.id)} alMarcar={(si) => marcar.mutate({ id: p.id, si })}>
           <button className="p-2 text-sm text-suave underline" disabled={ocupado} aria-label={`Cambiar ${p.nombre ?? "prenda"}`} onClick={() => setBuscando({ quitar: p.id, papel: p.papel ?? undefined })}>Cambiar</button>
           <button className="grid size-10 shrink-0 place-items-center text-xl text-suave" disabled={ocupado} aria-label={`Quitar ${p.nombre ?? "prenda"}`} onClick={() => editar.mutate({ quitar: [p.id], poner: [] })}>×</button></Fila>)}</ul>
         <button className="sec self-start" disabled={ocupado} onClick={() => setBuscando({})}>Añadir prenda</button>
-        {alli.length > 0 && <details><summary className="py-2">En {m.nombre} ya tienes {prendasTexto(alli.length)}</summary><ul className="grid grid-cols-4 gap-2 pt-2">{alli.map((p) => <li key={p.id} className="text-[13px] leading-tight"><span className="mb-1 flex h-20 items-center justify-center"><FotoPrenda p={p} /></span>{p.nombre}</li>)}</ul></details>}
-        {saliendo ? <div className="linea"><p className="font-semibold">{m.marcadas.length ? `Has marcado ${m.marcadas.length} de ${m.prendas.length}. ¿Qué te has llevado?` : "No has marcado nada. ¿Qué te has llevado?"}</p>
-          <div className="flex flex-wrap gap-2"><button className="sec" disabled={ocupado} onClick={() => llegar.mutate(m.prendas)}>Todo</button>{m.marcadas.length > 0 ? <button className="sec" disabled={ocupado} onClick={() => llegar.mutate(m.marcadas)}>Solo lo marcado</button> : <button className="sec" disabled={ocupado} onClick={() => llegar.mutate([])}>Nada</button>}<button className="p-2 text-suave" onClick={() => setSaliendo(false)}>Todavía no</button></div></div>
-          : <button className={toca ? "boton" : "sec justify-center"} disabled={ocupado} onClick={irme}>Ya estoy allí</button>}
+        {alli.length > 0 && <details><summary className="py-2">En {m.nombre} ya tienes {prendasTexto(alli.length)}</summary><ul className="grid grid-cols-4 gap-2 pt-2">{alli.map((p) => <li key={p.id} className="text-[13px] leading-tight"><span className="mb-1 flex h-20 items-center justify-center"><Mini p={p} /></span>{p.nombre}</li>)}</ul></details>}
+        {!toca && salir}
         <p className="dato">{m.casa ? `Al llegar, lo que lleves pasa a estar en ${m.casa}.` : "La ropa no cambia de casa: solo te la llevas."}</p>
         <button className="self-center p-2 text-suave" disabled={borrar.isPending} onClick={() => confirm("¿Borrar esta maleta? La ropa no se toca.") && borrar.mutate()}>Borrar la maleta</button>
       </section>

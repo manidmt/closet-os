@@ -9,6 +9,7 @@ from .sugerencias import ORDEN
 from .tiempo import DiaTiempo, Lugar
 
 MAXIMO = 31
+ABRIGOS = 5  # cuántos se prueban para el viaje entero
 ESTRENO = {"arriba": 4, "abajo": 9, "calzado": 6, "capa": 8}  # lo que tiene que aportar una prenda más para que merezca llevarla
 MINIMO = {"arriba": 3, "abajo": 2, "calzado": 1, "capa": 1}   # si con lo que hay no sale ni un outfit
 
@@ -78,31 +79,37 @@ def _planes(con, dias: list[date]) -> dict[date, list[int]]:
 
 
 def _elegir(con, v: Viaje, tiempos: dict[date, DiaTiempo | None]) -> list[int]:
-    """Viste el viaje día a día. Sacar una prenda nueva cuesta, y menos si combina con mucho: así entran pocas y dan para más."""
-    aqui, hay = _de_casa(con, v.desde), {p.id for p in alli(con, v)}
-    entre = {p.id: p for p in [*aqui, *alli(con, v)]}
-    combina = vestir.versatilidad(list(entre.values()))
+    """Viste el viaje día a día. Sacar una prenda nueva cuesta, y menos si combina con mucho: así entran pocas y dan para más.
+
+    El abrigo es uno para todos los días: se prueba el viaje entero con cada uno, y también pudiendo llevar varios, y gana el mejor."""
+    aqui, hay = _de_casa(con, v.desde), alli(con, v)
+    todas = {p.id: p for p in [*aqui, *hay]}
+    combina = vestir.versatilidad(list(todas.values()))
     estreno = {p.id: ESTRENO[p.papel] * (1.4 - 0.6 * combina[p.id]) for p in aqui}
-    vestidor, usados = vestir.Vestidor(con), {}
-    dentro: dict[int, None] = {}
-    planes = _planes(con, v.dias)
-    for ids in planes.values():
-        dentro |= dict.fromkeys(ids)
-    for dia in v.dias:
-        ids = planes.get(dia)
-        if not ids:
-            gratis = {i: c for i, c in estreno.items() if i not in dentro}
-            e = vestidor.elegir(vestir.Dia(dia, tiempos.get(dia), entre), usados, estreno=gratis)
+    vestidor, planes = vestir.Vestidor(con), _planes(con, v.dias)
+
+    def probar(entre: dict[int, Prenda]) -> tuple[float, set[int]]:
+        total, dentro = 0.0, {i for ids in planes.values() for i in ids}
+        usados = {f: [ids] for f, ids in planes.items()}
+        for dia in v.dias:
+            if dia in planes:
+                continue
+            e = vestidor.elegir(vestir.Dia(dia, tiempos.get(dia), entre), usados, estreno={i: c for i, c in estreno.items() if i not in dentro})
             if not e:
-                break
-            ids = e.prendas
-        usados[dia] = [ids]
-        dentro |= dict.fromkeys(ids)
-    if not usados:
+                return float("inf"), dentro
+            total += e.coste
+            usados[dia] = [e.prendas]
+            dentro |= set(e.prendas)
+        return total, dentro
+
+    abrigos = sorted((p for p in aqui if p.papel == "capa"), key=lambda p: estreno[p.id])[:ABRIGOS]
+    pruebas = [probar(todas), *(probar({i: p for i, p in todas.items() if p.papel != "capa" or p.id == uno.id or i not in estreno}) for uno in abrigos)]
+    coste, dentro = min(pruebas, key=lambda x: x[0])
+    if coste == float("inf"):  # no sale ni un outfit: lo que más combine de cada zona
         for papel, n in MINIMO.items():
-            dentro |= dict.fromkeys(p.id for p in sorted((p for p in aqui if p.papel == papel), key=lambda p: estreno[p.id])[:n])
+            dentro |= {p.id for p in sorted((p for p in aqui if p.papel == papel), key=lambda p: estreno[p.id])[:n]}
     orden = {z: n for n, z in enumerate(ORDEN)}
-    return sorted((i for i in dentro if i not in hay), key=lambda i: (orden.get(prendas.obtener(con, i).papel, 9), i))
+    return sorted(dentro - {p.id for p in hay}, key=lambda i: (orden.get(prendas.obtener(con, i).papel, 9), i))
 
 
 def crear(con, ida: date, vuelta: date, *, casa: str | None = None, ciudad: Lugar | None = None, tiempos: dict[date, DiaTiempo | None] | None = None) -> Viaje:
@@ -116,16 +123,22 @@ def crear(con, ida: date, vuelta: date, *, casa: str | None = None, ciudad: Luga
         raise ValueError("Esas fechas ya han pasado")
     if (vuelta - ida).days >= MAXIMO:
         raise ValueError(f"La maleta es para {MAXIMO} días como mucho")
+    _solo_uno(con)
+    desde = prendas.casa_actual(con)
+    if casa == desde:
+        raise ValueError(f"Ya estás en {casa}")
+    elegidas = _elegir(con, Viaje(0, casa, desde, "", ciudad, ida, vuelta, "preparando"), tiempos or {})  # tarda: fuera de la transacción
     with transaccion(con):
-        if otro := vivo(con):
-            raise ValueError(f"Ya tienes un viaje a medias: {otro.nombre}")
-        desde = prendas.casa_actual(con)
-        if casa == desde:
-            raise ValueError(f"Ya estás en {casa}")
+        _solo_uno(con)
         vid = con.execute("INSERT INTO viajes (casa, desde, ciudad, lat, lon, ida, vuelta) VALUES (?, ?, ?, ?, ?, ?, ?)",
                           (casa, desde, ciudad and ciudad.nombre, ciudad and ciudad.lat, ciudad and ciudad.lon, ida.isoformat(), vuelta.isoformat())).lastrowid
-        _meter(con, vid, _elegir(con, obtener(con, vid), tiempos or {}))
+        _meter(con, vid, elegidas)
         return obtener(con, vid)
+
+
+def _solo_uno(con) -> None:
+    if otro := vivo(con):
+        raise ValueError(f"Ya tienes un viaje a medias: {otro.nombre}")
 
 
 def _meter(con, viaje_id: int, ids: list[int]) -> None:

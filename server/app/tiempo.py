@@ -81,7 +81,7 @@ def buscar_ciudades(texto: str) -> list[dict]:
         return []
     try:
         lista = _pedir(URL_CIUDADES, {"name": texto, "count": 6, "language": "es", "format": "json"}).get("results") or []
-        return [{"nombre": c["name"], "detalle": ", ".join(d for d in (c.get("admin1"), c.get("country")) if d and d != c["name"]),
+        return [{"nombre": c["name"], "detalle": ", ".join(d for d in (c.get("admin1"), c.get("country")) if d and d != c["name"]) or c.get("country") or "",
                  "lat": round(c["latitude"], 2), "lon": round(c["longitude"], 2)} for c in lista]
     except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as e:
         raise SinTiempo("El buscador de ciudades no responde ahora mismo") from e

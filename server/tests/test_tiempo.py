@@ -104,7 +104,7 @@ def test_buscar_ciudades(con, red):
                               {"name": "Segovia", "latitude": 12.11667, "longitude": -61.66667, "country": "Segovia"}]}
     lista = tiempo.buscar_ciudades(" Segovia ")
     assert lista[0] == {"nombre": "Segovia", "detalle": "Andalucía, España", "lat": 37.19, "lon": -3.61}
-    assert lista[1]["detalle"] == ""
+    assert lista[1]["detalle"] == "Segovia"      # el país se llama igual, pero hay que decirlo
     assert red.pedidas[0][1]["name"] == "Segovia"
     assert tiempo.buscar_ciudades("g") == [] and len(red.pedidas) == 1
     red.cuerpo = {"generationtime_ms": 0.2}

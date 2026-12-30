@@ -159,10 +159,24 @@ def test_juzgar_un_outfit_suelto(con, ropa):
     assert "calor" in v.juzgar([ropa["jersey azul"], ropa["negro"], ropa["deportivas"], ropa["plumífero"]], dia(con, CALOR, date(2026, 7, 15)), {})
 
 
-def test_con_cuatro_gotas_tampoco_ante_pero_no_obliga_a_ir_de_impermeable(con, ropa):
-    gotas = DiaTiempo(10, 5, 5.5, "lluvia", 28, 1.4)
-    dias = semana(con, gotas)
-    assert not any("botas de ante" in nombres(con, e) for e in dias) and any("borreguito" in nombres(con, e) for e in dias)
+GOTAS = DiaTiempo(10, 5, 5.5, "lluvia", 28, 1.4)
+
+
+def test_con_cuatro_gotas_tampoco_ante_y_mejor_lo_que_aguanta(con, ropa):
+    dias = semana(con, GOTAS)
+    assert not any({"botas de ante", "borreguito"} & nombres(con, e) for e in dias)
+
+
+def test_cuatro_gotas_no_son_una_pega_si_no_hay_impermeable(con):
+    meter(con, "jersey azul", "negro", "deportivas", "borreguito")
+    assert vestir.Vestidor(con).elegir(dia(con, GOTAS), {}).pegas == set()
+
+
+def test_con_frio_mejor_jersey_que_camiseta_bajo_el_abrigo(con):
+    meter(con, "jersey azul", "blanca", "negro", "deportivas", "plumífero")
+    diez = DiaTiempo(13, 9, 9.5, "nubes", 0, 0)
+    assert "jersey azul" in nombres(con, vestir.Vestidor(con).elegir(dia(con, diez), {}))
+
 
 
 def test_cuantos_outfits_salen_cuenta_solo_lo_que_pega(con, ropa):
