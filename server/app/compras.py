@@ -393,11 +393,14 @@ def veredicto(con, prenda_id: int, hoy: date) -> Veredicto:
     mias = [m for m in prendas.buscar(con) if m.id != p.id]
     armario = Armario(mias)
     faltan = [d for d in ("tipo", "tono") if not getattr(p, d) and not (d == "tono" and p.tono_hex)]
-    if not p.papel and (tipo := adivinar_tipo(p)):
+    supuesto = None if p.papel else adivinar_tipo(p)
+    if tipo := supuesto:
         p = replace(p, tipo=tipo, papel=TIPOS[tipo])
     if not p.papel:
         return Veredicto("pendiente", "Todavía no sé qué es", "En cuanto lo sepa te digo si te hace falta.", faltan=faltan, si_fuera=si_fuera(armario))
     v = _juzgar(con, p, armario, faltan, hoy)
+    if supuesto:
+        v.motivos.insert(0, f"Aún no he visto la foto: por el nombre creo que es de tipo «{supuesto}».")
     v.faltan = faltan
     v.estilo = [DeEstilo(e.nivel, e.a_favor, e.en_contra, e.sin_saber, pauta.nombre) for pauta in estilos.listar(con) for e in [estilos.evaluar(p, pauta)]]
     return v

@@ -166,6 +166,13 @@ def test_mientras_mira_la_foto_adivina_por_el_nombre_o_el_enlace(con, datos, tip
     assert compras.adivinar_tipo(prendas.crear(con, datos, "tienda", "deseada")) == tipo
 
 
+def test_si_el_tipo_es_una_suposicion_lo_dice(con, armario):
+    p = prendas.crear(con, {"nombre": "Chino de algodón", "tono": "verde oliva"}, "tienda", "deseada")
+    assert ver(con, p.id).motivos[0] == "Aún no he visto la foto: por el nombre creo que es de tipo «chino»."
+    prendas.actualizar(con, p.id, {"tipo": "chino"}, "usuario")
+    assert not any("creo que es" in m for m in ver(con, p.id).motivos)
+
+
 def test_sin_color_avanza_por_el_tipo_y_avisa(con, armario, alta):
     v = ver(con, alta("Chino", "pantalón", None, "deseada"))
     assert v.valor == "si" and v.titulo == "En principio, sí" and v.faltan == ["tono"]

@@ -18,6 +18,7 @@ export const leerBusqueda = (s: Record<string, unknown>): BusquedaCompras => ({
   ...(s.ver === "falta" || s.ver === "estilo" ? { ver: s.ver } : {}), ...(Number(s.prenda) > 0 ? { prenda: Number(s.prenda) } : {}), ...(typeof s.estilo === "string" && s.estilo ? { estilo: s.estilo } : {}) });
 
 const COLOR: Record<Valor, string> = { si: "text-si", depende: "text-duda", no: "text-tinta", pendiente: "text-tinta" };
+const UNICO = { abajo: "tu único pantalón", calzado: "tu único par de calzado", arriba: "tu única parte de arriba", capa: "tu único abrigo", accesorio: "tu único accesorio" };
 const lista = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l.at(-1)}`);
 
 /** El armario más lo que aún no es de nadie, para poder dibujarlo junto. */
@@ -61,7 +62,7 @@ function Opinion({ v, mapa, id }: { v: Veredicto; mapa: Mapa; id: number }) {
       <ul className="grid max-w-xl grid-cols-3 gap-4 sm:grid-cols-4">{v.parecidas.map((x) => { const p = mapa.get(x.id); return p && <li key={x.id}><Link to="/prenda/$id" params={{ id: String(x.id) }} className="block">
         <span className="flex h-28 items-center justify-center"><FotoPrenda p={p} /></span><span className="mt-1.5 block text-[13px] font-semibold leading-tight">{p.nombre}</span>
         <span className="block text-[13px] leading-tight text-suave">{x.casi_igual && "Casi igual"}{x.casi_igual && x.diferencias.length > 0 && ". "}{x.diferencias.length ? `La tuya ${lista(x.diferencias)}` : !x.casi_igual && "Mismo tipo"}</span></Link></li>; })}</ul></section>}
-    {v.pega.length > 0 && <section className="linea"><h2>Con qué pega</h2><ul className="max-w-xl">{v.pega.map((x) => <li key={x.papel}>{x.pegan.length === x.total && x.total > 1 ? `Con tus ${x.total}` : `Con ${x.pegan.length} de tus ${x.total}`} {EN_ZONA[x.papel][1]}</li>)}</ul>
+    {v.pega.length > 0 && <section className="linea"><h2>Con qué pega</h2><ul className="max-w-xl">{v.pega.map((x) => <li key={x.papel}>{x.total === 1 ? `${x.pegan.length ? "Con" : "No pega con"} ${UNICO[x.papel]}` : `${x.pegan.length === x.total ? "Con tus" : `Con ${x.pegan.length} de tus`} ${x.total} ${EN_ZONA[x.papel][1]}`}</li>)}</ul>
       {choques.size > 0 && <details className="max-w-xl"><summary className="underline">Con qué no, y por qué</summary><ul className="mt-2 flex flex-col gap-2">{[...choques].map(([motivo, ps]) => <li key={motivo}><span className="font-semibold">{motivo}.</span> {lista(ps.map((p) => p.nombre ?? "Sin nombre"))}</li>)}</ul></details>}</section>}
     {v.estilo.length > 0 && <section className="linea"><h2>Tu estilo</h2><ul className="max-w-xl">{v.estilo.map((e) => <li key={e.pauta}><Link to="/compras" search={{ ver: "estilo", estilo: e.pauta }} className="underline">{e.pauta}</Link>: {{ encaja: "encaja", "a medias": "encaja a medias", no: "no encaja" }[e.nivel]}{e.a_favor.length > 0 && `. A favor: ${lista(e.a_favor)}`}{e.en_contra.length > 0 && `. En contra: ${lista(e.en_contra)}`}.</li>)}</ul></section>}
     {v.valor !== "pendiente" && !v.ejemplos.length && <Link to="/outfits" search={{ p: String(id) }} className="sec self-start">Probarla en la ruleta</Link>}
@@ -109,7 +110,7 @@ function Compra({ id, mapa }: { id: number; mapa: Mapa }) {
           <Aviso error={falloVeredicto ?? comprar.error ?? descartar.error} />
           {v ? <div role="status"><h2 className={`!text-[25px] leading-tight ${COLOR[v.valor]}`}>{v.titulo}</h2><p className="mt-1.5 text-base">{v.frase}</p>
             {v.motivos.map((m) => <p key={m} className="mt-1.5 text-suave">{m}</p>)}
-            {espera && v.valor !== "pendiente" && <p className="mt-1.5 text-suave">Es lo que veo de momento: puede cambiar cuando tenga la foto.</p>}</div> : !falloVeredicto && <Cargando que="Comparando con tu ropa…" />}
+            {espera && p.papel && v.valor !== "pendiente" && <p className="mt-1.5 text-suave">Es lo que veo de momento: puede cambiar cuando tenga la foto.</p>}</div> : !falloVeredicto && <Cargando que="Comparando con tu ropa…" />}
           <Estado p={p} fallo={fallo} />
           {p.estado === "deseada" ? <div className="flex flex-wrap items-center gap-x-5 gap-y-2"><button className="boton !w-auto" disabled={comprar.isPending} onClick={() => comprar.mutate()}>La he comprado</button><button className="p-2 text-suave underline" disabled={descartar.isPending} onClick={() => descartar.mutate()}>Descartar</button></div>
             : <Link to="/prenda/$id" params={{ id: String(id) }} className="underline">{p.estado === "activa" ? "Ya está en tu armario" : "La descartaste. Ver su ficha"}</Link>}
