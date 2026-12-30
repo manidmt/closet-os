@@ -13,7 +13,7 @@ from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-from . import altas, db, fotos, mcp_semana, outfits, prendas, sugerencias
+from . import altas, db, fotos, looks, mcp_semana, outfits, prendas, resumen, sugerencias
 from .config import Ajustes, cargar
 from .db import transaccion
 from .trabajador import Contexto
@@ -123,6 +123,32 @@ def crear_servidor(ajustes: Ajustes) -> MCPServer:
                 "mas_usadas": [corta(p) for p in por_uso[:10]], "menos_usadas": [corta(p) for p in reversed(por_uso[-10:])], "sin_usar": [corta(p) for p in olvidadas]}
 
     mcp_semana.registrar(s, abierta)
+    @s.tool(annotations=LEE)
+    def looks_guardados() -> dict:
+        """Fotos de otra gente que el usuario quiere copiar, montadas con su ropa de la casa actual: qué prenda hace cada papel, en qué se diferencia y qué falta. No son días ni prendas suyas."""
+        with abierta() as con:
+            nombres = {p.id: p.nombre for p in prendas.buscar(con)}
+            return {"looks": [
+                {"id": l.id, "titulo": l.titulo, "enlace": l.enlace, "mirado": l.procesado, "aviso": l.aviso, "resumen": l.frase, "falta": l.falta, "chirria": [a.texto for a in l.avisos],
+                 "piezas": [{"zona": p.zona, "en_la_foto": p.vista and {k: p.vista[k] for k in ("tipo", "tono", "corte", "tejido", "grosor")}, "parecido": p.nivel, "prenda_id": p.prenda_id,
+                             "nombre": nombres.get(p.prenda_id), "diferencias": p.diferencias, "nota": p.nota} for p in l.piezas]} for l in looks.listar(con)]}
+
+    @s.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True))
+    def copiar_look(enlace: str) -> dict:
+        """Guarda la foto de un enlace https (a la imagen o a su página) para montar ese look con la ropa del usuario. Tarda un minuto: el resultado sale en looks_guardados. Gasta cupo de IA, así que úsala solo si lo pide."""
+        with abierta() as con:
+            return {"id": looks.recibir_enlace(con, enlace).id}
+
+    @s.tool(annotations=LEE)
+    def resumen_de_ropa(anio: int | None = None) -> dict:
+        """De los últimos doce meses o de un año: días apuntados, lo más puesto, lo que lleva meses sin salir (None si aún no se puede saber), coste por uso y colores. Con pocos días no saques conclusiones."""
+        with abierta() as con:
+            r = asdict(resumen.calcular(con, date.today(), anio))
+            nombres = {p.id: p.nombre for p in prendas.buscar(con, estado=None)}
+        nombrar = lambda l: l and [{**x, "nombre": nombres[x["prenda_id"]]} for x in l]
+        return {**{k: v for k, v in r.items() if k not in ("calendario", "anios", "sin_precio")}, "mas_puestas": nombrar(r["mas_puestas"]), "olvidadas": nombrar(r["olvidadas"]), "coste": nombrar(r["coste"]),
+                "familias": [{"nombre": f["nombre"], "prendas": len(f["prendas"]), "usos": f["usos"]} for f in r["familias"]], "sin_precio": len(r["sin_precio"])}
+
     return s
 
 

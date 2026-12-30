@@ -7,6 +7,7 @@
     "zapatillas": "calzado", "zapatos": "calzado", "mocasines": "calzado", "botas": "calzado", "sandalias": "calzado",
     "gorra": "accesorio", "gorro": "accesorio", "bufanda": "accesorio", "cinturón": "accesorio", "corbata": "accesorio", "bolso": "accesorio", "mochila": "accesorio", "gafas": "accesorio", "reloj": "accesorio", "otro accesorio": "accesorio"
   },
+  "tipos_ajenos": {"falda": "abajo", "vestido": "arriba", "mono": "arriba", "blusa": "arriba", "top": "arriba", "tacones": "calzado", "bailarinas": "calzado"},
   "cortes": ["slim", "recto", "regular", "relajado", "ancho", "balloon", "cargo", "parachute", "oversize", "boxy", "cropped", "a medida"],
   "tejidos": ["algodón", "vaquero", "lino", "lana", "cachemira", "punto", "felpa", "pana", "franela", "sarga", "popelín", "ante", "cuero", "seda", "viscosa", "lyocell", "poliéster", "nailon", "técnico", "mezcla", "otro"],
   "logos": ["ninguno", "discreto", "grande"],

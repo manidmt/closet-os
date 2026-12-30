@@ -4,7 +4,7 @@ import { pedir, type PrendaDetalle, type Trabajo } from "../api";
 import { useRefrescar } from "../datos";
 import { Aviso } from "./piezas";
 
-async function fotoCopiada(): Promise<Blob> {
+export async function fotoCopiada(): Promise<Blob> {
   let cosas: ClipboardItem[];
   try { cosas = await navigator.clipboard.read(); } catch { throw new Error("El navegador no me ha dejado leer lo copiado. Toca otra vez y acepta Pegar."); }
   for (const c of cosas) {

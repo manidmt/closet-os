@@ -35,7 +35,7 @@ export const useMirada = (ids: number[]) => useQuery({ queryKey: ["mirada", ids]
 /** Tras cualquier cambio en prendas o días, que todo lo que los enseñe se refresque. */
 export function useRefrescar() {
   const cliente = useQueryClient();
-  return () => Promise.all(["prendas", "prenda", "dias", "dia", "equivalentes", "sugerencias", "mirada", "semana", "maleta"].map((k) => cliente.invalidateQueries({ queryKey: [k] })));
+  return () => Promise.all(["prendas", "prenda", "dias", "dia", "equivalentes", "sugerencias", "mirada", "semana", "maleta", "looks", "look", "resumen"].map((k) => cliente.invalidateQueries({ queryKey: [k] })));
 }
 
 /** Con la app abierta, baja en segundo plano las fotos que la tienda no da al servidor. */

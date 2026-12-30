@@ -6,7 +6,7 @@ from typing import Literal, Protocol
 from ..fotos import Caja
 from ..tiendas.ficha import FichaTienda, Referencia
 
-Modo = Literal["dia", "prenda", "etiqueta", "captura"]
+Modo = Literal["dia", "prenda", "etiqueta", "captura", "look"]
 
 
 @dataclass
@@ -35,6 +35,7 @@ class Analisis:
     talla: str | None = None
     composicion: str | None = None
     nombre: str | None = None
+    personas: int | None = None  # solo en «look»
 
 
 @dataclass

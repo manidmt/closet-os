@@ -8,9 +8,12 @@ import { Alta } from "./pantallas/Alta";
 import { Armario } from "./pantallas/Armario";
 import { Confirmar } from "./pantallas/Confirmar";
 import { Hoy } from "./pantallas/Hoy";
+import { Look } from "./pantallas/Look";
+import { Looks } from "./pantallas/Looks";
 import { Maleta } from "./pantallas/Maleta";
 import { Outfits, type BusquedaOutfits } from "./pantallas/Outfits";
 import { Prenda } from "./pantallas/Prenda";
+import { Resumen } from "./pantallas/Resumen";
 import { Semana } from "./pantallas/Semana";
 import { vaciarCola } from "./subidas";
 
@@ -65,6 +68,9 @@ const rutas = raiz.addChildren([
   createRoute({ getParentRoute: () => raiz, path: "/prenda/$id", component: Prenda }),
   createRoute({ getParentRoute: () => raiz, path: "/alta", component: Alta, validateSearch: (s: Record<string, unknown>): { prenda?: number } => (Number(s.prenda) > 0 ? { prenda: Number(s.prenda) } : {}) }),
   createRoute({ getParentRoute: () => raiz, path: "/dia/$id", component: Confirmar }),
+  createRoute({ getParentRoute: () => raiz, path: "/looks", component: Looks }),
+  createRoute({ getParentRoute: () => raiz, path: "/look/$id", component: Look }),
+  createRoute({ getParentRoute: () => raiz, path: "/resumen", component: Resumen, validateSearch: (s: Record<string, unknown>): { anio?: number } => (Number(s.anio) > 0 ? { anio: Number(s.anio) } : {}) }),
 ]);
 
 export const crearRouter = (history?: RouterHistory) => createRouter({ routeTree: rutas, history, scrollRestoration: !history });
