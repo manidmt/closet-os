@@ -173,7 +173,15 @@ def test_tiempo_agotado_mata_el_proceso(codex_falso):
     assert subprocess.run(["pgrep", "-f", codex_falso.ia.ejecutable], capture_output=True).returncode == 1
 
 
+def test_el_plano_usa_todas_las_fotos(codex_falso, tmp_path):
+    codex_falso.responde(None)
+    with pytest.raises(FalloIA):
+        codex_falso.ia.generar_plano([codex_falso.ruta, codex_falso.ruta], "gabardina", tmp_path / "s.png")
+    args = codex_falso.args()
+    assert args.count("-i") == 2 and "2 fotos" in args[-1] and "misma prenda" in args[-1]
+
+
 def test_plano_sin_imagen_es_fallo(codex_falso, tmp_path):
     codex_falso.responde(None)
     with pytest.raises(FalloIA):
-        codex_falso.ia.generar_plano(codex_falso.ruta, "pantalón", tmp_path / "s.png")
+        codex_falso.ia.generar_plano([codex_falso.ruta], "pantalón", tmp_path / "s.png")

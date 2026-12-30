@@ -362,3 +362,14 @@ def test_mide_tambien_la_principal_analizada_antes_de_guardar_tonos(ctx):
     altas.foto_pegada(ctx, pid, prenda_sobre_fondo("#453b2e"))
     vaciar(ctx)
     assert ctx.con.execute("SELECT COUNT(*) FROM fotos WHERE tono_hex IS NOT NULL").fetchone()[0] == 2
+
+
+def test_el_plano_parte_de_las_fotos_reales_de_la_prenda(ctx):
+    p = prendas.crear(ctx.con, {"nombre": "Gabardina"}, "tienda")
+    ids = [fotos.guardar(ctx.con, prenda_sobre_fondo(c), "puesta", "mia", p.id).id for c in ("#43392c", "#53493c", "#63594c", "#73695c", "#83796c")]
+    fotos.guardar(ctx.con, prenda_sobre_fondo("#112233"), "etiqueta", "mia", p.id)
+    fotos.guardar(ctx.con, prenda_sobre_fondo("#445566"), "plano", "ia", p.id)
+    altas.elegir_foto(ctx.con, p.id, ids[4])
+    altas.pedir_plano(ctx, p.id)
+    vaciar(ctx)
+    assert next(x for x in ctx.ia.llamadas if x[0] == "plano")[2] == 4   # ni la etiqueta ni la que ya hizo la IA

@@ -25,6 +25,7 @@ from .vocabulario import OPCIONES, normal
 
 log = logging.getLogger("closet.altas")
 MAX_FOTOS_TIENDA = 8
+MAX_FOTOS_PLANO = 4
 Siguiente = Literal["esperar", "bajar_fotos", "elegir_color", "pedir_foto", "completa"]
 
 
@@ -420,9 +421,11 @@ def _mas_fotos(ctx: Contexto, c: dict) -> None:
 def _generar_plano(ctx: Contexto, c: dict) -> None:
     p = prendas.obtener(ctx.con, c["prenda_id"])
     descripcion = ", ".join(filter(None, (p.nombre or p.tipo or "la prenda principal", p.corte and f"corte {p.corte}", p.tono and f"color {p.tono}", p.tejido)))
+    base = fotos.obtener(ctx.con, c["foto_id"])
+    otras = [f for f in fotos.de_prenda(ctx.con, p.id) if f.id != base.id and f.procedencia == base.procedencia and f.clase in ("plano", "puesta")]
     with tempfile.TemporaryDirectory(prefix="closet-plano-") as tmp:
         salida = Path(tmp, "plano.png")
-        ctx.ia.generar_plano(fotos.para_ia(fotos.obtener(ctx.con, c["foto_id"]), ctx.ajustes.tapar_cara), descripcion, salida)
+        ctx.ia.generar_plano([fotos.para_ia(f, ctx.ajustes.tapar_cara) for f in (base, *otras)][:MAX_FOTOS_PLANO], descripcion, salida)
         fotos.guardar(ctx.con, salida.read_bytes(), "plano", "ia", p.id, clave=c["clave"])
 
 

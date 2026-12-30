@@ -68,8 +68,8 @@ class IAFalsa:
         self._apuntar("emparejar", vista.tipo, [pid for pid, _ in candidatas])
         return self.veredictos.pop(0)
 
-    def generar_plano(self, foto, descripcion, salida):
-        self._apuntar("plano", descripcion)
+    def generar_plano(self, fotos, descripcion, salida):
+        self._apuntar("plano", descripcion, len(fotos))
         Image.new("RGB", (30, 40), "#ff00ff").save(salida)
 
     def buscar_ficha(self, ref, pista=None):
