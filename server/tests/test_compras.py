@@ -52,6 +52,7 @@ def test_lo_que_falta_es_calzado_y_pantalones_nunca_otra_de_arriba(con, armario)
     q = compras.que_falta(con, HOY)
     assert 3 <= len(q.huecos) <= 5
     assert {h.prenda.papel for h in q.huecos[:3]} == {"abajo", "calzado"}
+    assert not any("negr" in h.prenda.nombre or "blanc" in h.prenda.nombre for h in q.huecos if h.prenda.tipo not in ("botas", "zapatos"))  # ya las tiene de ese color
     papeles = [h.prenda.papel for h in q.huecos]
     assert "arriba" not in papeles and max(map(papeles.count, papeles)) <= 2
     assert [(s.papel, s.tienes) for s in q.servido] == [("arriba", 12)]

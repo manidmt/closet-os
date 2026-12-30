@@ -237,6 +237,12 @@ def _con_dibujo(p: Prenda) -> bool:
     return not texto.startswith(("liso", "lisa")) and any(x in texto for x in _DIBUJO)
 
 
+def _mismo_color(a: Prenda, b: Prenda) -> bool:
+    if a.tono and b.tono and a.tono.split()[0] == b.tono.split()[0] in ("negro", "blanco"):
+        return True
+    return bool(a.tono_hex and b.tono_hex) and distancia(a.tono_hex, b.tono_hex) < CASI_IGUAL
+
+
 def _de_azul(p: Prenda) -> bool:
     return (p.tono or "").startswith(("azul", "vaquero"))
 
@@ -492,7 +498,8 @@ def huecos(con, hoy: date) -> list[Hueco]:
     ahora = estacion(hoy)
     epocas = (ahora, _siguiente(ahora))  # lo que se compra es para ahora y para lo que viene
     pautas, parejas, puestas = estilos.listar(con), _parejas_buenas(con), Counter()
-    quedan = [b for b in basicos() if not any(x.casi_igual for x in parecidas(b, real.prendas))]
+    # Con un pantalón negro en el armario nadie propone otro negro, aunque sea vaquero
+    quedan = [b for b in basicos() if b.papel == "capa" or not any(_parentesco(b, m) >= .8 and _mismo_color(b, m) for m in real.zonas[b.papel])]
     r = []
 
     def gana(b: Prenda) -> float:
