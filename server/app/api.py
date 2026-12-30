@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Query, Response, Up
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import altas, db, fotos, notion_viejo, outfits, prendas, sugerencias, trabajos
+from . import altas, api_semana, db, fotos, notion_viejo, outfits, prendas, sugerencias, trabajos
 from .config import Ajustes
 from .db import transaccion
 from .outfits import Decision
@@ -68,6 +68,7 @@ class Confirmacion(BaseModel):
     fecha: date | None = None
     ocasion: str | None = Field(default=None, max_length=100)
     nota: str | None = Field(default=None, max_length=1000)
+    sustituye: list[int] = Field(default=[], max_length=20)
 
 
 def leer(foto: UploadFile) -> bytes:
@@ -204,7 +205,7 @@ def crear_rutas(ajustes: Ajustes) -> APIRouter:
 
     @r.post("/dias/{oid}/confirmar")
     def confirmar(ctx: Ctx, oid: int, c: Confirmacion):
-        return outfits.confirmar(ctx.con, oid, c.decisiones, c.fecha, c.ocasion, c.nota)
+        return outfits.confirmar(ctx.con, oid, c.decisiones, c.fecha, c.ocasion, c.nota, c.sustituye)
 
     @r.delete("/dias/{oid}", status_code=204)
     def borrar_dia(ctx: Ctx, oid: int):
@@ -238,4 +239,5 @@ def crear_rutas(ajustes: Ajustes) -> APIRouter:
         trabajos.reintentar(ctx.con, tid)
         return Response(status_code=204)
 
+    r.include_router(api_semana.crear_rutas(contexto))
     return r

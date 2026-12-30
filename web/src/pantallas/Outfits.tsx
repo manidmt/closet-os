@@ -5,13 +5,15 @@ import { pedir, urlFoto, type Outfit, type Prenda, type Sugerencia } from "../ap
 import { aTexto, Conjunto, deTexto, listaDe, repartir, ZONAS, type Mapa, type Puesto, type Zona } from "../componentes/Conjunto";
 import { Aviso, Cabecera, Cargando, Tono } from "../componentes/piezas";
 import { duracionGiro, Rueda } from "../componentes/Rueda";
+import { Tiempo } from "../componentes/Tiempo";
 import { diaCorto, haceDias, hoy, mayuscula, useCasas, useDias, useMirada, usePrendas, useRefrescar, useSugerencias } from "../datos";
+import { elDia, FALTA, useDiaDe, useFijar, type DiaSemana } from "../semana";
 
-export interface BusquedaOutfits { ver?: "sugeridos" | "llevados"; p?: string }
-const FALTA: Record<Zona, string> = { capa: "un abrigo", arriba: "algo de arriba", abajo: "un pantalón", calzado: "calzado" };
+export interface BusquedaOutfits { ver?: "sugeridos" | "llevados"; p?: string; dia?: string }
 const completo = (p: Puesto) => p.arriba !== null && p.abajo !== null && p.calzado !== null;
 
-function Probar({ prendas, mapa, casa }: { prendas: Prenda[]; mapa: Mapa; casa: string }) {
+/** `dia`: si se elige para un día concreto, con la ropa que habrá ese día y su tiempo. */
+function Probar({ prendas, mapa, casa, dia }: { prendas: Prenda[]; mapa: Mapa; casa: string; dia?: DiaSemana }) {
   const { p } = useSearch({ from: "/outfits" });
   const ir = useNavigate();
   const refrescar = useRefrescar();
@@ -26,17 +28,17 @@ function Probar({ prendas, mapa, casa }: { prendas: Prenda[]; mapa: Mapa; casa: 
 
   // Lo que está en esta casa, más lo que se haya abierto a propósito aunque esté en otra
   const ruedas = useMemo(() => Object.fromEntries(ZONAS.map(([z]) => {
-    const suyas = prendas.filter((x) => x.papel === z && x.estado === "activa" && x.casa === casa);
+    const suyas = prendas.filter((x) => x.papel === z && x.estado === "activa" && (dia ? dia.ropa.includes(x.id) : x.casa === casa));
     const extra = pedidas[z] !== null && !suyas.some((x) => x.id === pedidas[z]) ? [mapa.get(pedidas[z])!] : [];
     return [z, [...(z === "capa" ? [null] : []), ...suyas, ...extra]];
-  })) as Record<Zona, (Prenda | null)[]>, [prendas, mapa, casa, pedidas]);
+  })) as Record<Zona, (Prenda | null)[]>, [prendas, mapa, casa, pedidas, dia]);
   const faltan = ZONAS.filter(([z]) => !ruedas[z].length).map(([z]) => FALTA[z]);
 
-  const poner = (n: Puesto) => void ir({ to: "/outfits", search: { p: aTexto(listaDe(n)) }, replace: true, resetScroll: false });
+  const poner = (n: Puesto) => void ir({ to: "/outfits", search: { p: aTexto(listaDe(n)), ...(dia && { dia: dia.fecha }) }, replace: true, resetScroll: false });
   const otro = useMutation({
     mutationFn: async () => {
       if (listo) vistos.current.push(ids);
-      const pide = () => pedir<Sugerencia | null>("/api/outfits/otro", { json: { fijas: fijas.map((z) => pedidas[z]).filter((i) => i !== null), vistos: vistos.current.slice(-300) } });
+      const pide = () => pedir<Sugerencia | null>(dia ? `/api/semana/${dia.fecha}/otro` : "/api/outfits/otro", { json: { fijas: fijas.map((z) => pedidas[z]).filter((i) => i !== null), vistos: vistos.current.slice(-300) } });
       const s = await pide();
       if (s || !vistos.current.length) return s;
       vistos.current = listo ? [ids] : []; // se han visto todos: se empieza otra vez
@@ -65,7 +67,9 @@ function Probar({ prendas, mapa, casa }: { prendas: Prenda[]; mapa: Mapa; casa: 
     mutationFn: (valor: "gusta" | "no" | null) => pedir("/api/sugerencias/voto", { method: "PUT", json: { prendas: ids, valor } }),
     onSuccess: async (_, valor) => { await refrescar(); if (valor === "no") otro.mutate(); },
   });
-  const apuntar = useMutation({ mutationFn: () => pedir<Outfit>("/api/dias", { json: { prendas: ids } }), onSuccess: refrescar });
+  const apuntar = useMutation({ mutationFn: () => pedir<Outfit>("/api/dias", { json: { prendas: ids } }), onSuccess: async () => { await refrescar(); if (dia) void ir({ to: "/" }); } });
+  const fijar = useFijar();
+  const otroDia = dia && dia.fecha !== hoy() ? dia.fecha : null;
 
   if (faltan.length) return <p>Para combinar te falta tener en {casa} {faltan.join(" y ")}. <Link to="/alta" search={{}} className="underline">Añadir ropa</Link></p>;
   const deHoy = mirada?.puesto === hoy();
@@ -82,7 +86,7 @@ function Probar({ prendas, mapa, casa }: { prendas: Prenda[]; mapa: Mapa; casa: 
         <button className="boton" disabled={otro.isPending || girando} onClick={() => otro.mutate()}>Otro outfit</button>
       </div>
       <div className="flex min-h-24 flex-col gap-4">
-        <Aviso error={otro.error ?? error ?? votar.error ?? apuntar.error} />
+        <Aviso error={otro.error ?? error ?? votar.error ?? apuntar.error ?? fijar.error} />
         {otro.isSuccess && !otro.data && <p className="font-semibold text-duda">No encuentro nada que pegue con lo que has dejado fijo.</p>}
         {listo && <div className={`flex flex-col gap-4 transition-opacity duration-300 ${girando || !mirada ? "opacity-0" : ""}`}>
           <div role="status">
@@ -92,7 +96,8 @@ function Probar({ prendas, mapa, casa }: { prendas: Prenda[]; mapa: Mapa; casa: 
             {mirada?.puesto && !deHoy && <p className="dato mt-1">Te lo pusiste el {diaCorto(mirada.puesto)}</p>}
           </div>
           <div className="flex flex-wrap gap-2">
-            <button className="sec" disabled={apuntar.isPending || deHoy || girando} onClick={() => apuntar.mutate()}>{deHoy ? "Apuntado para hoy" : "Me lo pongo hoy"}</button>
+            {otroDia ? <button className="sec font-semibold" disabled={fijar.isPending || girando} onClick={() => fijar.mutate({ fecha: otroDia, prendas: ids }, { onSuccess: () => void ir({ to: "/" }) })}>Ponerlo {elDia(otroDia)}</button>
+              : <button className="sec" disabled={apuntar.isPending || deHoy || girando} onClick={() => apuntar.mutate()}>{deHoy ? "Apuntado para hoy" : "Me lo pongo hoy"}</button>}
             <button className="sec" aria-pressed={gusta} disabled={votar.isPending || girando} onClick={() => votar.mutate(gusta ? null : "gusta")}>Me gusta</button>
             <button className="sec" disabled={votar.isPending || girando} onClick={() => votar.mutate("no")}>No me convence</button>
           </div>
@@ -139,7 +144,8 @@ function Llevados({ mapa }: { mapa: Mapa }) {
 }
 
 export function Outfits() {
-  const { ver, p } = useSearch({ from: "/outfits" });
+  const { ver, p, dia: fecha } = useSearch({ from: "/outfits" });
+  const { dia, error: falloDia, cargando } = useDiaDe(fecha);
   const { data: casas, error: falloCasas } = useCasas();
   const { data: prendas, error } = usePrendas({ estado: "todas" });
   const mapa = useMemo(() => new Map(prendas?.map((x) => [x.id, x])), [prendas]);
@@ -149,7 +155,8 @@ export function Outfits() {
       <Cabecera titulo="Outfits" />
       <nav aria-label="Outfits" className="-mt-2 flex gap-6">{([[undefined, "Probar"], ["sugeridos", "Sugeridos"], ["llevados", "Llevados"]] as const).map(([v, texto]) =>
         <Link key={texto} to="/outfits" search={{ ...(v && { ver: v }), ...(p && { p }) }} replace activeOptions={{ exact: true, includeSearch: true }} aria-current={ver === v ? "page" : undefined} className={pestana}>{texto}</Link>)}</nav>
-      <Aviso error={error ?? falloCasas} />
-      {!prendas || !casas ? !(error ?? falloCasas) && <Cargando /> : ver === "sugeridos" ? <Sugeridos mapa={mapa} /> : ver === "llevados" ? <Llevados mapa={mapa} /> : <Probar prendas={prendas} mapa={mapa} casa={casas.actual} />}
+      <Aviso error={error ?? falloCasas ?? (fecha ? falloDia : null)} />
+      {fecha && dia && <p className="-mb-2 flex flex-wrap items-center gap-x-3 font-semibold">Para {elDia(fecha)}{dia.tiempo && <Tiempo t={dia.tiempo} grande />}</p>}
+      {!prendas || !casas ? !(error ?? falloCasas) && <Cargando /> : ver === "sugeridos" ? <Sugeridos mapa={mapa} /> : ver === "llevados" ? <Llevados mapa={mapa} /> : fecha && cargando ? <Cargando /> : <Probar key={dia?.fecha} prendas={prendas} mapa={mapa} casa={casas.actual} dia={dia} />}
     </main>);
 }

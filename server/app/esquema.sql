@@ -72,3 +72,35 @@ CREATE TABLE IF NOT EXISTS sugerencias (
   valor TEXT CHECK (valor IN ('gusta','no')),
   creada TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+-- Semana con el tiempo y maleta
+CREATE TABLE IF NOT EXISTS casa_ciudades (
+  casa TEXT PRIMARY KEY REFERENCES casas(nombre) ON UPDATE CASCADE ON DELETE CASCADE,
+  ciudad TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS previsiones (
+  punto TEXT PRIMARY KEY, -- «40.42,-3.70»
+  datos TEXT, pedida TEXT, -- la última que llegó bien y cuándo
+  fallo TEXT -- cuándo falló por última vez, si fue después
+);
+CREATE TABLE IF NOT EXISTS semana_propuestas ( -- lo que se ha enseñado, para que no cambie al recargar; no es un plan
+  fecha TEXT PRIMARY KEY,
+  clave TEXT NOT NULL, lugar TEXT NOT NULL,
+  con_tiempo INTEGER NOT NULL,
+  pegas TEXT NOT NULL DEFAULT '', -- lo que no se pudo evitar al elegirla
+  armario TEXT NOT NULL -- de qué ropa salió
+);
+CREATE TABLE IF NOT EXISTS viajes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  casa TEXT REFERENCES casas(nombre) ON UPDATE CASCADE ON DELETE SET NULL, -- vacía si se va a otra ciudad
+  desde TEXT REFERENCES casas(nombre) ON UPDATE CASCADE ON DELETE SET NULL,
+  ciudad TEXT, lat REAL, lon REAL, -- solo si no se va a una casa
+  ida TEXT NOT NULL, vuelta TEXT NOT NULL,
+  estado TEXT NOT NULL DEFAULT 'preparando' CHECK (estado IN ('preparando','alli','terminado'))
+);
+CREATE TABLE IF NOT EXISTS viaje_prendas (
+  viaje_id INTEGER NOT NULL REFERENCES viajes(id) ON DELETE CASCADE,
+  prenda_id INTEGER NOT NULL REFERENCES prendas(id) ON DELETE CASCADE,
+  marcada INTEGER NOT NULL DEFAULT 0, -- ya está dentro de la maleta
+  llevada INTEGER NOT NULL DEFAULT 0, -- se fue de verdad
+  PRIMARY KEY (viaje_id, prenda_id)
+);
