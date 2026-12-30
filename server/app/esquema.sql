@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS prendas (
   precio REAL, fecha_compra TEXT, notas TEXT,
   origenes TEXT NOT NULL DEFAULT '{}',
   foto_id INTEGER REFERENCES fotos(id) ON DELETE SET NULL,
-  fotos_pendientes TEXT NOT NULL DEFAULT '[]',
+  fotos_pendientes TEXT NOT NULL DEFAULT '[]', aviso TEXT,
   vieja_id TEXT, usos_previos INTEGER NOT NULL DEFAULT 0,
   creada TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

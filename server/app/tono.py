@@ -52,8 +52,10 @@ def medir(ruta: Path, clase: Clase, caja: Caja | None = None) -> str:
     im = abrir(ruta)
     im.thumbnail((_LADO, _LADO))
     px = np.asarray(im)
-    if clase == "tejido":
-        zona = px.reshape(-1, 3)
+    if clase == "tejido":  # un cuadrado en el centro: algunas tiendas la sirven con márgenes blancos
+        h, w = px.shape[:2]
+        r = max(1, int(min(h, w) * 0.4))
+        zona = px[max(0, h // 2 - r):h // 2 + r, max(0, w // 2 - r):w // 2 + r].reshape(-1, 3)
     elif clase == "plano":
         zona = _sin_fondo(px)
     else:

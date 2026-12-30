@@ -1,11 +1,14 @@
 import io
-from datetime import date
+from datetime import date, datetime
 
 import pillow_heif
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
-from app import db, fotos  # noqa: F401 (registra HEIC)
+from app import altas, db, fotos  # noqa: F401 (registran HEIC y los trabajos)
+from app.config import Ajustes
+from app.ia.base import Analisis
+from app.trabajador import Contexto, procesar_uno
 
 
 @pytest.fixture
@@ -40,3 +43,55 @@ def exif_con(orientacion=None, cuando: date | None = None, gps=False) -> Image.E
 @pytest.fixture
 def jpg():
     return hacer_jpg()
+
+
+class IAFalsa:
+    """Doble del motor: responde lo que se le prepare y apunta lo que se le pide."""
+
+    def __init__(self):
+        self.analisis = {}          # modo -> Analisis
+        self.fichas = {}            # referencia -> FichaTienda
+        self.veredictos = []
+        self.llamadas = []
+        self.error = None
+
+    def _apuntar(self, *que):
+        self.llamadas.append(que)
+        if self.error:
+            raise self.error
+
+    def analizar(self, foto, modo):
+        self._apuntar("analizar", foto, modo)
+        return self.analisis.get(modo) or Analisis([])
+
+    def emparejar(self, dia, vista, candidatas):
+        self._apuntar("emparejar", vista.tipo, [pid for pid, _ in candidatas])
+        return self.veredictos.pop(0)
+
+    def generar_plano(self, foto, descripcion, salida):
+        self._apuntar("plano", descripcion)
+        Image.new("RGB", (30, 40), "#ff00ff").save(salida)
+
+    def buscar_ficha(self, ref):
+        self._apuntar("ficha", ref.ref, ref.color)
+        return self.fichas.get(ref.ref)
+
+
+@pytest.fixture
+def ctx(con):
+    ajustes = Ajustes(datos=db.carpeta(con), automarcar=True, tapar_cara=False, sin_acceso=False, cf_dominio="", cf_aud="", emails=frozenset())
+    return Contexto(con=con, ajustes=ajustes, ia=IAFalsa(), navegador=None)
+
+
+def vaciar(ctx, desde=datetime(2026, 12, 30, 10)):
+    """Ejecuta todo lo que haya en la cola, sin esperar a reintentos."""
+    while procesar_uno(ctx, desde):
+        pass
+
+
+def prenda_sobre_fondo(color, tamano=(300, 400)) -> bytes:
+    im = Image.new("RGB", tamano, "#f2f2f2")
+    ImageDraw.Draw(im).rectangle((tamano[0] * .25, tamano[1] * .2, tamano[0] * .75, tamano[1] * .9), fill=color)
+    b = io.BytesIO()
+    im.save(b, "JPEG", quality=95)
+    return b.getvalue()

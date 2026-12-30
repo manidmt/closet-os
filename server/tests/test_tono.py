@@ -23,6 +23,13 @@ def test_tejido_mide_toda_la_imagen(tmp_path):
     assert distancia(medir(tmp_path / "a.png", "tejido"), "#6b4a2f") < 2
 
 
+def test_muestra_de_tejido_con_margenes_blancos(tmp_path):     # así la sirve Mango: 1024x200 con la tela en el centro
+    im = Image.new("RGB", (1024, 200), "#ffffff")
+    ImageDraw.Draw(im).rectangle((412, 0, 611, 199), fill="#63493a")
+    im.save(tmp_path / "a.png")
+    assert distancia(medir(tmp_path / "a.png", "tejido"), "#63493a") < 2
+
+
 def test_puesta_mide_el_centro_de_la_caja(tmp_path):
     im = Image.new("RGB", (400, 600), "#ffffff")
     ImageDraw.Draw(im).rectangle((100, 300, 300, 600), fill="#1f2a44")

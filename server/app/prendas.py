@@ -46,12 +46,13 @@ class Prenda:
     origenes: dict[str, str] = field(default_factory=dict)
     foto_id: int | None = None
     fotos_pendientes: list[list[str]] = field(default_factory=list)
+    aviso: str | None = None
     vieja_id: str | None = None
     usos: int = 0
     ultimo_uso: str | None = None
 
 
-_NO_EDITABLES = {"id", "estado", "origenes", "foto_id", "fotos_pendientes", "vieja_id", "usos", "ultimo_uso"}
+_NO_EDITABLES = {"id", "estado", "origenes", "foto_id", "fotos_pendientes", "aviso", "vieja_id", "usos", "ultimo_uso"}
 EDITABLES = [f.name for f in fields(Prenda) if f.name not in _NO_EDITABLES]
 _JSON = (*LISTAS, "origenes", "fotos_pendientes")
 
@@ -90,7 +91,8 @@ def _validar(con, datos: dict[str, Any]) -> None:
             raise ValueError(f"casa: «{valor}» no existe. Opciones: {', '.join(casas(con))}")
 
 
-def _guardar(con, prenda_id: int, datos: dict[str, Any]) -> None:
+def anotar(con, prenda_id: int, datos: dict[str, Any]) -> None:
+    """Escribe columnas tal cual, sin mirar orígenes. Para datos internos; los de la prenda van por `actualizar`."""
     if not datos:
         return
     valores = {k: json.dumps(v if v is not None else [], ensure_ascii=False) if k in _JSON else v for k, v in datos.items()}
@@ -127,7 +129,7 @@ def actualizar(con, prenda_id: int, cambios: dict, origen: Origen) -> Prenda:
             if campo in origenes and FUERZA[origenes[campo]] > FUERZA[origen]:
                 continue
             aplicar[campo], origenes[campo] = (None if valor == "" else valor), origen
-        _guardar(con, prenda_id, {**aplicar, "origenes": origenes})
+        anotar(con, prenda_id, {**aplicar, "origenes": origenes})
         return obtener(con, prenda_id)
 
 

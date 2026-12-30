@@ -1,0 +1,348 @@
+"""Dar de alta una prenda con lo mínimo: una referencia, un enlace, una página abierta o una foto.
+
+El borrador se crea al momento; lo lento (tiendas, IA) va a la cola y lo completa después.
+"""
+import logging
+import re
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
+
+import httpx
+
+from . import fotos, prendas, tono, trabajos
+from .db import transaccion
+from .fotos import Clase, Foto
+from .ia.base import Vista
+from .prendas import Prenda
+from .tiendas import mango, pagina, red, zara
+from .tiendas.ficha import FichaTienda, Referencia, TiendaBloquea, corte_en_texto, leer_referencia, titulo
+from .tiendas.pagina import PaginaCruda
+from .trabajador import MANEJADORES, Contexto
+from .vocabulario import OPCIONES, normal
+
+log = logging.getLogger("closet.altas")
+MAX_FOTOS_TIENDA = 3
+Siguiente = Literal["esperar", "bajar_fotos", "elegir_color", "pedir_foto", "completa"]
+
+
+@dataclass
+class ResultadoAlta:
+    prenda: Prenda | None
+    siguiente: Siguiente
+    ya_existe: list[Prenda] = field(default_factory=list)
+    enlace: str | None = None
+    colores: list[tuple[str, str]] = field(default_factory=list)  # código y foto
+
+
+# --- Entradas -----------------------------------------------------------------
+
+def desde_texto(ctx: Contexto, texto: str, forzar: bool = False) -> ResultadoAlta:
+    texto = texto.strip()
+    if m := re.search(r"https?://\S+", texto):
+        return _desde_enlace(ctx, m[0], forzar)
+    ref = leer_referencia(texto)
+    if not ref:
+        raise ValueError("No reconozco ninguna referencia ni enlace. Ejemplos: 4860/106/505 (Zara), 87070616-56 (Mango)")
+    return _desde_referencia(ctx, ref, forzar)
+
+
+def _desde_referencia(ctx: Contexto, ref: Referencia, forzar: bool, enlace: str | None = None) -> ResultadoAlta:
+    if not forzar and (iguales := prendas.por_referencia(ctx.con, ref.marca, ref.ref, ref.color)):
+        return ResultadoAlta(None, "completa", iguales)
+    if ref.marca == "Mango" and not ref.color:
+        if colores := mango.colores(ref.ref):
+            return ResultadoAlta(None, "elegir_color", colores=[(c, mango.foto(ref.ref, c)) for c in colores])
+    with transaccion(ctx.con):
+        p = _borrador(ctx, {"marca": ref.marca, "referencia": ref.ref, "codigo_color": ref.color, "enlace": enlace}, "tienda")
+        if ref.marca == "Mango" and not ref.color:
+            prendas.anotar(ctx.con, p.id, {"aviso": "Mango ya no tiene fotos de esta referencia. Sube una foto tuya."})
+        else:
+            _encolar_referencia(ctx, p.id, ref)
+    return situacion(ctx.con, p.id)
+
+
+def _desde_enlace(ctx: Contexto, url: str, forzar: bool) -> ResultadoAlta:
+    servidor = f".{urlsplit(url).hostname or ''}"
+    if servidor.endswith(".zara.com") and (ref := leer_referencia(urlsplit(url).path)):
+        return _desde_referencia(ctx, ref, forzar, url)
+    if not forzar and (iguales := _con_enlace(ctx, url)):
+        return ResultadoAlta(None, "completa", iguales)
+    red.comprobar_publica(url)
+    with transaccion(ctx.con):
+        p = _borrador(ctx, {"enlace": url}, "tienda")
+        trabajos.encolar(ctx.con, "alta_enlace", {"prenda_id": p.id, "url": url}, f"enlace:{p.id}")
+    return situacion(ctx.con, p.id)
+
+
+def desde_pagina(ctx: Contexto, p: PaginaCruda, forzar: bool = False) -> ResultadoAlta:
+    """La página que el usuario tiene abierta en su navegador, leída por el marcador."""
+    ficha = pagina.interpretar(p)
+    if not ficha.nombre and not ficha.fotos:
+        raise ValueError("En esa página no veo ninguna prenda")
+    iguales = prendas.por_referencia(ctx.con, ficha.marca, ficha.referencia, ficha.codigo_color) if ficha.marca and ficha.referencia else _con_enlace(ctx, p.url)
+    if iguales and not forzar:
+        return ResultadoAlta(None, "completa", iguales)
+    with transaccion(ctx.con):
+        nueva = _borrador(ctx, {}, "tienda")
+        _aplicar_ficha(ctx, nueva.id, ficha)
+        if ficha.marca != "Zara" and ficha.fotos:
+            trabajos.encolar(ctx.con, "bajar_fotos", {"prenda_id": nueva.id, "fotos": ficha.fotos}, f"fotos:{nueva.id}")
+    return situacion(ctx.con, nueva.id)
+
+
+def desde_foto(ctx: Contexto, foto_id: int, modo: Literal["prenda", "etiqueta", "captura"], prenda_id: int | None = None) -> ResultadoAlta:
+    with transaccion(ctx.con):
+        if prenda_id is None:
+            anterior = fotos.obtener(ctx.con, foto_id).prenda_id
+            prenda_id = anterior or _borrador(ctx, {}, "foto").id
+        prendas.obtener(ctx.con, prenda_id)
+        ctx.con.execute("UPDATE fotos SET prenda_id = ? WHERE id = ?", (prenda_id, foto_id))
+        prendas.anotar(ctx.con, prenda_id, {"aviso": None, **({"fotos_pendientes": []} if modo == "captura" else {})})
+        _elegir_principal(ctx.con, prenda_id)
+        trabajos.encolar(ctx.con, "analizar_foto", {"prenda_id": prenda_id, "foto_id": foto_id, "modo": modo}, f"foto:{foto_id}:{modo}")
+    return situacion(ctx.con, prenda_id)
+
+
+def foto_de_tienda(ctx: Contexto, prenda_id: int, url: str, contenido: bytes) -> Prenda:
+    """Una foto de la ficha que ha bajado el navegador del usuario."""
+    with transaccion(ctx.con):
+        pendientes = prendas.obtener(ctx.con, prenda_id).fotos_pendientes
+        clase = next((c for u, c in pendientes if u == url), None)
+        if clase is None:
+            raise ValueError("Esa foto no es de la ficha de esta prenda")
+        _guardar_de_tienda(ctx, prenda_id, url, clase, contenido)
+        quedan = [par for par in pendientes if par[0] != url]
+        prendas.anotar(ctx.con, prenda_id, {"fotos_pendientes": quedan})
+        if not quedan:
+            _encolar_analisis(ctx, prenda_id)
+    return prendas.obtener(ctx.con, prenda_id)
+
+
+def situacion(con, prenda_id: int) -> ResultadoAlta:
+    p = prendas.obtener(con, prenda_id)
+    en_marcha = con.execute(
+        "SELECT 1 FROM trabajos WHERE estado IN ('pendiente', 'en_curso') AND error IS NULL AND json_extract(carga, '$.prenda_id') = ?", (prenda_id,)).fetchone()
+    if en_marcha:
+        siguiente = "esperar"
+    elif p.fotos_pendientes:
+        siguiente = "bajar_fotos"
+    else:
+        siguiente = "completa" if p.foto_id else "pedir_foto"
+    enlace = p.enlace or (zara.enlace_busqueda(p.referencia) if p.marca == "Zara" and p.referencia else None)
+    return ResultadoAlta(p, siguiente, enlace=enlace)
+
+
+def pedir_plano(ctx: Contexto, prenda_id: int) -> int:
+    todas = fotos.de_prenda(ctx.con, prenda_id)
+    reales = [f for f in todas if f.procedencia != "ia" and f.clase in ("plano", "puesta")]
+    if not reales:
+        raise ValueError("Hace falta una foto de la prenda para generar la versión en plano")
+    actual = prendas.obtener(ctx.con, prenda_id).foto_id
+    base = next((f for f in reales if f.id == actual), reales[-1])
+    clave = f"plano:{prenda_id}:{len(todas) - len([f for f in todas if f.procedencia != 'ia'])}"
+    trabajo = trabajos.encolar(ctx.con, "generar_plano", {"prenda_id": prenda_id, "foto_id": base.id, "clave": clave}, clave)
+    ctx.con.execute("UPDATE trabajos SET estado = 'pendiente', intentos = 0, error = NULL WHERE id = ? AND estado = 'error'", (trabajo,))
+    return trabajo
+
+
+def elegir_foto(con, prenda_id: int, foto_id: int) -> Prenda:
+    foto = fotos.obtener(con, foto_id)
+    if foto.prenda_id != prenda_id or foto.clase == "etiqueta":
+        raise ValueError("Esa foto no sirve como principal de esta prenda")
+    with transaccion(con):
+        origenes = {**prendas.obtener(con, prenda_id).origenes, "foto_id": "usuario"}
+        prendas.anotar(con, prenda_id, {"foto_id": foto_id, "origenes": origenes})
+    return prendas.obtener(con, prenda_id)
+
+
+# --- Piezas -------------------------------------------------------------------
+
+def _borrador(ctx: Contexto, datos: dict, origen) -> Prenda:
+    p = prendas.crear(ctx.con, datos, origen)
+    return prendas.actualizar(ctx.con, p.id, {"casa": prendas.casa_actual(ctx.con)}, "foto")
+
+
+def _con_enlace(ctx: Contexto, url: str) -> list[Prenda]:
+    return [p for p in prendas.buscar(ctx.con, estado=None) if p.enlace == url and p.estado != "archivada"]
+
+
+def _encolar_referencia(ctx: Contexto, prenda_id: int, ref: Referencia) -> None:
+    carga = {"prenda_id": prenda_id, "ref": ref.ref, "color": ref.color}
+    trabajos.encolar(ctx.con, "alta_zara" if ref.marca == "Zara" else "alta_mango", carga, f"ref:{prenda_id}:{ref.ref}:{ref.color}")
+
+
+def _encolar_analisis(ctx: Contexto, prenda_id: int) -> None:
+    if foto_id := prendas.obtener(ctx.con, prenda_id).foto_id:
+        trabajos.encolar(ctx.con, "analizar_prenda", {"prenda_id": prenda_id, "foto_id": foto_id}, f"analizar:{prenda_id}:{foto_id}")
+
+
+_FIBRAS = {"algodon": "algodón", "lino": "lino", "lana": "lana", "cachemir": "cachemira", "seda": "seda", "viscosa": "viscosa", "liocel": "lyocell", "lyocell": "lyocell",
+           "poliester": "poliéster", "poliamida": "nailon", "nailon": "nailon", "nylon": "nailon", "piel": "cuero", "cuero": "cuero"}
+
+
+def _tejido(composicion: str | None) -> str | None:
+    """La fibra con más porcentaje."""
+    partes = re.findall(r"(\d{1,3}) ?% ?([^,\d]+)", normal(composicion or ""))
+    for _, material in sorted(partes, key=lambda x: -int(x[0]))[:1]:
+        return next((t for f, t in _FIBRAS.items() if f in material), None)
+    return None
+
+
+def _aplicar_ficha(ctx: Contexto, prenda_id: int, f: FichaTienda, origen="tienda") -> None:
+    prendas.actualizar(ctx.con, prenda_id, {
+        "marca": f.marca, "referencia": f.referencia, "codigo_color": f.codigo_color, "nombre": f.nombre, "precio": f.precio, "composicion": f.composicion,
+        "enlace": f.enlace, "corte": corte_en_texto(f.nombre) or corte_en_texto(f.descripcion), "tejido": _tejido(f.composicion)}, origen)
+    if f.marca == "Zara":  # las baja el navegador del usuario
+        prendas.anotar(ctx.con, prenda_id, {"fotos_pendientes": f.fotos[:MAX_FOTOS_TIENDA]})
+
+
+def _guardar_de_tienda(ctx: Contexto, prenda_id: int, url: str, clase: Clase, contenido: bytes) -> Foto:
+    foto = fotos.guardar(ctx.con, contenido, clase, "tienda", prenda_id, clave=f"tienda:{prenda_id}:{url}")
+    _elegir_principal(ctx.con, prenda_id)
+    if clase in ("plano", "tejido"):
+        _medir_tono(ctx, prenda_id)
+    return foto
+
+
+def _elegir_principal(con, prenda_id: int) -> None:
+    p = prendas.obtener(con, prenda_id)
+    if p.origenes.get("foto_id") == "usuario":
+        return
+    posibles = [f for f in fotos.de_prenda(con, prenda_id) if f.procedencia != "ia" and f.clase in ("plano", "puesta")]
+    mejor = min(posibles, key=lambda f: (f.clase != "plano", f.id), default=None)
+    prendas.anotar(con, prenda_id, {"foto_id": mejor and mejor.id})
+
+
+def _medir_tono(ctx: Contexto, prenda_id: int, caja=None) -> None:
+    orden = {"tejido": 0, "plano": 1, "puesta": 2}
+    posibles = [f for f in fotos.de_prenda(ctx.con, prenda_id) if f.procedencia != "ia" and f.clase in orden]
+    if not posibles:
+        return
+    mejor = min(posibles, key=lambda f: (orden[f.clase], f.id))
+    hexa = tono.medir(mejor.ruta, mejor.clase, caja)
+    prendas.actualizar(ctx.con, prenda_id, {"tono": tono.nombrar(hexa), "tono_hex": hexa}, "tienda" if mejor.procedencia == "tienda" else "foto")
+
+
+def aplicar_vista(ctx: Contexto, prenda_id: int, v: Vista) -> None:
+    datos = {c: getattr(v, c) for c in ("tipo", "papel", "corte", "largo", "tejido", "grosor", "estampado", "logo", "formalidad", "temporadas")}
+    prendas.actualizar(ctx.con, prenda_id, {c: x for c, x in datos.items() if c not in OPCIONES or x}, "foto")
+
+
+def poner_nombre(ctx: Contexto, prenda_id: int) -> None:
+    p = prendas.obtener(ctx.con, prenda_id)
+    if p.tipo and p.origenes.get("nombre", "foto") == "foto":
+        prendas.actualizar(ctx.con, prenda_id, {"nombre": " ".join(filter(None, (p.tipo.capitalize(), p.corte, p.tono)))}, "foto")
+
+
+def _avisar(ctx: Contexto, prenda_id: int, aviso: str | None) -> None:
+    prendas.anotar(ctx.con, prenda_id, {"aviso": aviso})
+
+
+# --- Trabajos -----------------------------------------------------------------
+
+def _alta_zara(ctx: Contexto, c: dict) -> None:
+    ficha = ctx.ia.buscar_ficha(Referencia("Zara", c["ref"], c["color"]))
+    if not ficha:
+        return _avisar(ctx, c["prenda_id"], "No he encontrado esta referencia. Sube una captura de la tienda o una foto tuya.")
+    with transaccion(ctx.con):
+        _aplicar_ficha(ctx, c["prenda_id"], ficha)
+        if not ficha.fotos:
+            _avisar(ctx, c["prenda_id"], "He encontrado la ficha, pero sin fotos de ese color. Sube una captura o una foto tuya.")
+        elif not c["color"]:
+            _avisar(ctx, c["prenda_id"], "No sé de qué color es la tuya: comprueba la foto o escribe la referencia completa, con el color al final.")
+
+
+def _bajar(ctx: Contexto, prenda_id: int, lista: list) -> None:
+    bajadas = 0
+    for url, clase in lista:
+        try:
+            contenido = red.descargar_imagen(url)
+            with transaccion(ctx.con):
+                _guardar_de_tienda(ctx, prenda_id, url, clase, contenido)
+            bajadas += 1
+        except (ValueError, httpx.HTTPError) as e:
+            log.info("Foto descartada: %s", e)
+    if bajadas:
+        _encolar_analisis(ctx, prenda_id)
+    else:
+        _avisar(ctx, prenda_id, "La tienda no me ha dado fotos. Sube una captura o una foto tuya.")
+
+
+def _alta_mango(ctx: Contexto, c: dict) -> None:
+    lista = mango.ficha(c["ref"], c["color"]).fotos
+    _bajar(ctx, c["prenda_id"], [f for f in lista if f[1] != "tejido"][:MAX_FOTOS_TIENDA] + [f for f in lista if f[1] == "tejido"])
+    trabajos.encolar(ctx.con, "datos_mango", c, f"datos:{c['prenda_id']}")
+
+
+def _datos_mango(ctx: Contexto, c: dict) -> None:
+    if ficha := ctx.ia.buscar_ficha(Referencia("Mango", c["ref"], c["color"])):
+        _aplicar_ficha(ctx, c["prenda_id"], ficha)
+
+
+def _alta_enlace(ctx: Contexto, c: dict) -> None:
+    try:
+        ficha = pagina.interpretar(pagina.abrir(c["url"], ctx.navegador))
+    except TiendaBloquea as e:
+        return _avisar(ctx, c["prenda_id"], f"{e}. Sube una captura o una foto tuya.")
+    if ficha.marca == "Mango" and ficha.referencia and ficha.codigo_color:
+        ficha.fotos = mango.ficha(ficha.referencia, ficha.codigo_color).fotos or ficha.fotos
+    ficha.enlace = c["url"]
+    _aplicar_ficha(ctx, c["prenda_id"], ficha)
+    puestas = [f for f in ficha.fotos if f[1] != "tejido"][:MAX_FOTOS_TIENDA]
+    _bajar(ctx, c["prenda_id"], puestas + [f for f in ficha.fotos if f[1] == "tejido"])
+
+
+def _analizar_prenda(ctx: Contexto, c: dict) -> None:
+    foto = fotos.obtener(ctx.con, c["foto_id"])
+    vistas = ctx.ia.analizar(fotos.para_ia(foto, ctx.ajustes.tapar_cara), "prenda").vistas
+    with transaccion(ctx.con):
+        if vistas:
+            aplicar_vista(ctx, c["prenda_id"], vistas[0])
+        _medir_tono(ctx, c["prenda_id"], vistas[0].caja if vistas else None)
+        poner_nombre(ctx, c["prenda_id"])
+
+
+def _analizar_foto(ctx: Contexto, c: dict) -> None:
+    pid, modo = c["prenda_id"], c["modo"]
+    foto = fotos.obtener(ctx.con, c["foto_id"])
+    a = ctx.ia.analizar(fotos.para_ia(foto, ctx.ajustes.tapar_cara), modo)
+    ref = leer_referencia("/".join(filter(None, (a.referencia, a.codigo_color)))) or leer_referencia(a.referencia or "")
+    with transaccion(ctx.con):
+        if modo != "prenda":
+            datos = {"marca": ref.marca if ref else titulo(a.marca), "referencia": ref.ref if ref else a.referencia, "codigo_color": ref.color if ref else a.codigo_color,
+                     "talla": a.talla, "composicion": a.composicion, "tejido": _tejido(a.composicion)}
+            if modo == "captura":
+                datos |= {"nombre": titulo(a.nombre), "corte": corte_en_texto(a.nombre)}
+            prendas.actualizar(ctx.con, pid, datos, "etiqueta" if modo == "etiqueta" else "tienda")
+        if modo != "etiqueta":
+            if not a.vistas:
+                return _avisar(ctx, pid, "La IA no reconoce ninguna prenda en la foto. Puedes rellenar los datos a mano o subir otra.")
+            v = a.vistas[0]
+            aplicar_vista(ctx, pid, v)
+            if v.caja:
+                fotos.recortar(ctx.con, foto.id, v.caja, pid, clave=f"recorte:{foto.id}")
+                ctx.con.execute("UPDATE fotos SET prenda_id = NULL WHERE id = ?", (foto.id,))  # la original se conserva, fuera de la ficha
+                _elegir_principal(ctx.con, pid)
+            _medir_tono(ctx, pid)
+            poner_nombre(ctx, pid)
+        if ref and (ref.marca == "Zara" or ref.color) and not prendas.obtener(ctx.con, pid).enlace:
+            _encolar_referencia(ctx, pid, ref)
+
+
+def _generar_plano(ctx: Contexto, c: dict) -> None:
+    p = prendas.obtener(ctx.con, c["prenda_id"])
+    descripcion = ", ".join(filter(None, (p.nombre or p.tipo or "la prenda principal", p.corte and f"corte {p.corte}", p.tono and f"color {p.tono}", p.tejido)))
+    with tempfile.TemporaryDirectory(prefix="closet-plano-") as tmp:
+        salida = Path(tmp, "plano.png")
+        ctx.ia.generar_plano(fotos.para_ia(fotos.obtener(ctx.con, c["foto_id"]), ctx.ajustes.tapar_cara), descripcion, salida)
+        fotos.guardar(ctx.con, salida.read_bytes(), "plano", "ia", p.id, clave=c["clave"])
+
+
+MANEJADORES |= {
+    "alta_zara": _alta_zara, "alta_mango": _alta_mango, "datos_mango": _datos_mango, "alta_enlace": _alta_enlace,
+    "bajar_fotos": lambda ctx, c: _bajar(ctx, c["prenda_id"], c["fotos"]),
+    "analizar_prenda": _analizar_prenda, "analizar_foto": _analizar_foto, "generar_plano": _generar_plano,
+}

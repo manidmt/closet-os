@@ -3,14 +3,10 @@ from datetime import datetime, timedelta
 import pytest
 
 from app import db, trabajador, trabajos
-from app.trabajador import Aplazar, Contexto, procesar_uno
+from app.ia.base import CupoAgotado
+from app.trabajador import Aplazar, procesar_uno
 
 AHORA = datetime(2026, 12, 30, 10, 0)
-
-
-@pytest.fixture
-def ctx(con):
-    return Contexto(con=con, ajustes=None, ia=None, navegador=None)
 
 
 def fila(con, tid):
@@ -85,3 +81,13 @@ def test_tipo_desconocido_es_error_visible(ctx):
     tid = trabajos.encolar(ctx.con, "nada", {}, "k")
     procesar_uno(ctx, AHORA)
     assert "nada" in fila(ctx.con, tid)["error"]
+
+
+def test_cupo_agotado_aplaza_una_hora(ctx, monkeypatch):
+    def sin_cupo(ctx, carga):
+        raise CupoAgotado("Cupo de IA agotado")
+    monkeypatch.setitem(trabajador.MANEJADORES, "a", sin_cupo)
+    tid = trabajos.encolar(ctx.con, "a", {}, "k")
+    procesar_uno(ctx, AHORA)
+    assert fila(ctx.con, tid)["intentos"] == 0
+    assert trabajos.tomar(ctx.con, AHORA + timedelta(minutes=60)).id == tid

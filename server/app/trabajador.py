@@ -7,9 +7,11 @@ from datetime import datetime, timedelta
 from typing import Any, Callable
 
 from . import trabajos
+from .ia.base import CupoAgotado
 
 log = logging.getLogger("closet.trabajador")
 PAUSA = 2
+ESPERA_CUPO = 3600
 
 
 @dataclass
@@ -41,6 +43,8 @@ def procesar_uno(ctx: Contexto, ahora: datetime) -> bool:
         MANEJADORES[trabajo.tipo](ctx, trabajo.carga)
     except Aplazar as e:
         trabajos.aplazar(ctx.con, trabajo.id, ahora + timedelta(seconds=e.segundos), e.motivo)
+    except CupoAgotado as e:
+        trabajos.aplazar(ctx.con, trabajo.id, ahora + timedelta(seconds=ESPERA_CUPO), str(e))
     except Exception as e:
         log.exception("Falló %s %s", trabajo.tipo, trabajo.id)
         trabajos.fallar(ctx.con, trabajo.id, str(e) or type(e).__name__, ahora)
@@ -54,3 +58,18 @@ def bucle(ctx: Contexto) -> None:
     while True:
         if not procesar_uno(ctx, datetime.now()):
             time.sleep(PAUSA)
+
+
+def main() -> None:
+    from . import altas, config, db  # noqa: F401 (altas registra sus trabajos)
+    from .ia.codex import Codex
+    from .tiendas.pagina import Navegador
+
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    ajustes = config.cargar()
+    bucle(Contexto(db.conectar(ajustes.base), ajustes, Codex(), Navegador()))
+
+
+if __name__ == "__main__":
+    from app.trabajador import main as arrancar  # el módulo importado, no __main__: ahí están los manejadores
+    arrancar()

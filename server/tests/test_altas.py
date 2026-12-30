@@ -1,0 +1,229 @@
+import json
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from app import altas, fotos, prendas
+from app.ia.base import Analisis, CupoAgotado, FalloIA, Vista
+from app.tiendas import mango, red
+from app.tiendas.ficha import FichaTienda
+from app.tiendas.pagina import PaginaCruda
+from app.tono import distancia
+
+from .conftest import hacer_jpg, prenda_sobre_fondo, vaciar
+
+E1 = "https://static.zara.net/assets/public/a/b/04514106505-e1/04514106505-e1.jpg?w=560"
+P1 = "https://static.zara.net/assets/public/a/c/04514106505-p/04514106505-p.jpg?w=560"
+FICHA = FichaTienda("Zara", "4860/106", "505", "Pantalón balloon fit estructura", 29.95, "98% algodón, 2% elastano", "Bolsillos", "https://www.zara.com/es/es/x-p04860106.html", [(E1, "plano"), (P1, "puesta")])
+VISTA = Vista(tipo="pantalón", papel="abajo", tono="caqui", corte="recto", tejido="sarga", grosor="medio", logo="ninguno", formalidad=2, temporadas=["otoño"], caja=(25, 20, 75, 90))
+
+
+@pytest.fixture(autouse=True)
+def sin_red(monkeypatch):
+    """Nada sale a internet; se apunta lo que se intentaría bajar."""
+    pedidas = []
+
+    def descargar(url):
+        pedidas.append(url)
+        return prenda_sobre_fondo("#43392c")
+    monkeypatch.setattr(red, "descargar_imagen", descargar)
+    return pedidas
+
+
+def test_zara_busca_ficha_y_deja_fotos_para_el_navegador(ctx, sin_red):
+    ctx.ia.fichas["4860/106"] = FICHA
+    r = altas.desde_texto(ctx, "4860/106/505")
+    assert r.siguiente == "esperar" and r.prenda.estado == "borrador"
+    vaciar(ctx)
+    p = prendas.obtener(ctx.con, r.prenda.id)
+    assert (p.nombre, p.corte, p.tejido, p.precio, p.casa) == ("Pantalón balloon fit estructura", "balloon", "algodón", 29.95, "Madrid")
+    assert p.origenes["corte"] == "tienda"
+    assert p.fotos_pendientes == [[E1, "plano"], [P1, "puesta"]]
+    assert sin_red == []
+    assert altas.situacion(ctx.con, p.id).siguiente == "bajar_fotos"
+
+
+def test_zara_no_encontrada_pide_foto(ctx):
+    r = altas.desde_texto(ctx, "5644/012")
+    vaciar(ctx)
+    s = altas.situacion(ctx.con, r.prenda.id)
+    assert s.siguiente == "pedir_foto" and "searchTerm=5644%2F012" in s.enlace and "No he encontrado" in s.prenda.aviso
+
+
+def test_zara_sin_color_lo_avisa(ctx):
+    ctx.ia.fichas["4860/106"] = FICHA
+    r = altas.desde_texto(ctx, "https://www.zara.com/es/es/pantalon-p04860106.html?v1=12345678")
+    vaciar(ctx)
+    p = prendas.obtener(ctx.con, r.prenda.id)
+    assert p.referencia == "4860/106" and "color" in p.aviso
+
+
+def test_foto_del_navegador_completa_el_borrador(ctx):
+    ctx.ia.fichas["4860/106"] = FICHA
+    ctx.ia.analisis["prenda"] = Analisis([VISTA])
+    pid = altas.desde_texto(ctx, "4860/106/505").prenda.id
+    vaciar(ctx)
+    altas.foto_de_tienda(ctx, pid, P1, hacer_jpg())
+    primera = prendas.obtener(ctx.con, pid).foto_id
+    p = altas.foto_de_tienda(ctx, pid, E1, prenda_sobre_fondo("#43392c"))
+    assert p.fotos_pendientes == [] and p.foto_id != primera and fotos.obtener(ctx.con, p.foto_id).clase == "plano"
+    vaciar(ctx)
+    p = prendas.obtener(ctx.con, pid)
+    assert distancia(p.tono_hex, "#43392c") < 4 and (p.tono, p.origenes["tono"]) == ("caqui oscuro", "tienda")
+    assert (p.tipo, p.papel, p.corte, p.formalidad) == ("pantalón", "abajo", "balloon", 2)      # el corte de la tienda manda
+    assert altas.situacion(ctx.con, pid).siguiente == "completa"
+
+
+def test_foto_no_pendiente_se_rechaza(ctx, jpg):
+    p = prendas.crear(ctx.con, {"nombre": "X"}, "tienda")
+    with pytest.raises(ValueError):
+        altas.foto_de_tienda(ctx, p.id, "https://otra.com/x.jpg", jpg)
+
+
+def test_mango_sin_color_ofrece_colores(ctx, monkeypatch):
+    monkeypatch.setattr(mango, "colores", lambda ref: ["99", "56", "05"])
+    r = altas.desde_texto(ctx, "87070616")
+    assert (r.siguiente, r.prenda, [c[0] for c in r.colores]) == ("elegir_color", None, ["99", "56", "05"])
+    assert "87070616-99-002" in r.colores[0][1]
+
+
+def test_mango_sin_fotos_crea_borrador_y_pide_foto(ctx, monkeypatch):
+    monkeypatch.setattr(mango, "colores", lambda ref: [])
+    r = altas.desde_texto(ctx, "87070616")
+    assert r.siguiente == "pedir_foto" and r.prenda.referencia == "87070616"
+
+
+def test_mango_con_color_baja_fotos_y_prefiere_el_tejido_para_el_tono(ctx, monkeypatch, sin_red):
+    monkeypatch.setattr(mango, "ficha", lambda ref, c: FichaTienda("Mango", ref, c, fotos=[("https://m/002", "puesta"), ("https://m/020", "tejido")]))
+    monkeypatch.setattr(red, "descargar_imagen", lambda u: hacer_jpg(color="#1f2a44" if u.endswith("020") else "#ffffff"))
+    ctx.ia.analisis["prenda"] = Analisis([VISTA])
+    pid = altas.desde_texto(ctx, "87070616-56").prenda.id
+    vaciar(ctx)
+    p = prendas.obtener(ctx.con, pid)
+    assert p.tono == "azul marino" and fotos.obtener(ctx.con, p.foto_id).clase == "puesta"
+    assert p.nombre == "Pantalón recto azul marino" and p.origenes["nombre"] == "foto"
+
+
+class NavegadorBloqueado:
+    def visitar(self, url):
+        return 403, "", "", url
+
+
+def test_enlace_bloqueado_pide_foto(ctx, monkeypatch):
+    monkeypatch.setattr(red, "comprobar_publica", lambda u: None)
+    ctx.navegador = NavegadorBloqueado()
+    pid = altas.desde_texto(ctx, "https://www2.hm.com/es_es/productpage.123.html").prenda.id
+    vaciar(ctx)
+    s = altas.situacion(ctx.con, pid)
+    assert s.siguiente == "pedir_foto" and s.prenda.enlace.startswith("https://www2.hm.com") and "no deja" in s.prenda.aviso
+    assert [t for t in ctx.con.execute("SELECT * FROM trabajos WHERE estado = 'error'")] == []
+
+
+def test_texto_que_no_es_nada_se_rechaza(ctx):
+    with pytest.raises(ValueError, match="referencia"):
+        altas.desde_texto(ctx, "pantalón negro")
+    assert prendas.buscar(ctx.con, estado=None) == []
+
+
+def test_repetida_avisa_y_se_puede_forzar(ctx):
+    p = prendas.crear(ctx.con, {"nombre": "A", "marca": "Zara", "referencia": "4860/106", "codigo_color": "505"}, "tienda", estado="activa")
+    r = altas.desde_texto(ctx, "4860/106/505")
+    assert ([x.id for x in r.ya_existe], r.prenda) == ([p.id], None)
+    assert altas.desde_texto(ctx, "4860/106/800").prenda
+    assert altas.desde_texto(ctx, "4860/106/505", forzar=True).prenda.id != p.id
+
+
+def test_pagina_del_marcador_crea_borrador(ctx, sin_red):
+    p = PaginaCruda(**json.loads((Path(__file__).parent / "datos" / "zara_4860106.json").read_text()))
+    r = altas.desde_pagina(ctx, p)
+    assert r.siguiente == "bajar_fotos" and r.prenda.composicion == "98% algodón, 2% elastano" and "-e1" in r.prenda.fotos_pendientes[0][0]
+    assert altas.desde_pagina(ctx, p).ya_existe[0].id == r.prenda.id
+
+
+def test_pagina_de_otra_tienda_baja_las_fotos_en_el_servidor(ctx, sin_red):
+    p = PaginaCruda("https://t.com/x", [json.dumps({"@type": "Product", "name": "Jersey", "image": ["https://t.com/1.jpg"]})])
+    pid = altas.desde_pagina(ctx, p).prenda.id
+    vaciar(ctx)
+    assert sin_red == ["https://t.com/1.jpg"] and prendas.obtener(ctx.con, pid).foto_id
+    assert altas.desde_pagina(ctx, p).ya_existe
+
+
+def test_etiqueta_completa_prenda_existente(ctx, jpg):
+    p = prendas.crear(ctx.con, {"nombre": "Polo", "composicion": "poliéster"}, "foto")
+    ctx.ia.analisis["etiqueta"] = Analisis([], marca="Zara", referencia="4860/106", codigo_color="505", talla="M", composicion="100% algodón")
+    f = fotos.guardar(ctx.con, jpg, "etiqueta", "mia")
+    assert altas.desde_foto(ctx, f.id, "etiqueta", p.id).prenda.id == p.id
+    vaciar(ctx)
+    p = prendas.obtener(ctx.con, p.id)
+    assert (p.composicion, p.origenes["composicion"], p.talla, p.referencia) == ("100% algodón", "etiqueta", "M", "4860/106")
+    assert ("ficha", "4860/106", "505") in ctx.ia.llamadas and p.foto_id is None
+
+
+def test_foto_de_prenda_se_recorta(ctx):
+    ctx.ia.analisis["prenda"] = Analisis([VISTA])
+    f = fotos.guardar(ctx.con, prenda_sobre_fondo("#43392c", (1000, 1000)), "puesta", "mia")
+    pid = altas.desde_foto(ctx, f.id, "prenda").prenda.id
+    vaciar(ctx)
+    p = prendas.obtener(ctx.con, pid)
+    principal = fotos.obtener(ctx.con, p.foto_id)
+    assert Image.open(principal.ruta).size == (540, 740) and principal.procedencia == "mia"
+    assert f.ruta.exists() and p.origenes["tono"] == "foto"
+
+
+def test_captura_recorta_la_prenda(ctx):
+    ctx.ia.analisis["captura"] = Analisis([VISTA], nombre="PANTALÓN BALLOON", marca="Zara", composicion="98% algodón")
+    f = fotos.guardar(ctx.con, prenda_sobre_fondo("#43392c", (1000, 1000)), "puesta", "tienda")
+    pid = altas.desde_foto(ctx, f.id, "captura").prenda.id
+    vaciar(ctx)
+    p = prendas.obtener(ctx.con, pid)
+    assert fotos.obtener(ctx.con, p.foto_id).procedencia == "tienda" and Image.open(fotos.obtener(ctx.con, p.foto_id).ruta).size == (540, 740)
+    assert (p.nombre, p.corte, p.origenes["composicion"]) == ("Pantalón balloon", "balloon", "tienda")
+
+
+def test_foto_donde_no_se_ve_prenda_avisa(ctx, jpg):
+    pid = altas.desde_foto(ctx, fotos.guardar(ctx.con, jpg, "puesta", "mia").id, "prenda").prenda.id
+    vaciar(ctx)
+    s = altas.situacion(ctx.con, pid)
+    assert s.siguiente == "completa" and "no reconoce" in s.prenda.aviso and s.prenda.foto_id     # se puede rellenar a mano
+
+
+@pytest.mark.parametrize("error", [CupoAgotado("Cupo de IA agotado"), FalloIA("no va")])
+def test_si_la_ia_falla_la_foto_queda_puesta(ctx, jpg, error):
+    ctx.ia.error = error
+    pid = altas.desde_foto(ctx, fotos.guardar(ctx.con, jpg, "puesta", "mia").id, "prenda").prenda.id
+    assert prendas.obtener(ctx.con, pid).foto_id
+    vaciar(ctx)
+    assert altas.situacion(ctx.con, pid).siguiente == "completa"
+
+
+def test_imagen_ia_no_cambia_datos_ni_la_principal(ctx, jpg):
+    p = prendas.crear(ctx.con, {"nombre": "Balloon", "corte": "balloon", "tono": "caqui", "tono_hex": "#7d7558"}, "tienda")
+    altas.elegir_foto(ctx.con, p.id, fotos.guardar(ctx.con, jpg, "puesta", "mia", p.id).id)
+    antes = prendas.obtener(ctx.con, p.id)
+    altas.pedir_plano(ctx, p.id)
+    vaciar(ctx)
+    assert prendas.obtener(ctx.con, p.id) == antes
+    ia = [f for f in fotos.de_prenda(ctx.con, p.id) if f.procedencia == "ia"]
+    assert len(ia) == 1
+    altas.elegir_foto(ctx.con, p.id, ia[0].id)
+    altas.pedir_plano(ctx, p.id)                       # otra versión: parte de la foto real, no de la generada
+    vaciar(ctx)
+    despues = prendas.obtener(ctx.con, p.id)
+    assert (despues.tono_hex, despues.corte, despues.foto_id) == ("#7d7558", "balloon", ia[0].id)
+    assert len(fotos.de_prenda(ctx.con, p.id)) == 3
+
+
+def test_no_se_elige_la_foto_de_otra_prenda(ctx, jpg):
+    a, b = (prendas.crear(ctx.con, {"nombre": n}, "usuario") for n in "ab")
+    with pytest.raises(ValueError):
+        altas.elegir_foto(ctx.con, a.id, fotos.guardar(ctx.con, jpg, "puesta", "mia", b.id).id)
+
+
+def test_repetir_un_trabajo_no_duplica_fotos(ctx, monkeypatch):
+    monkeypatch.setattr(mango, "ficha", lambda ref, c: FichaTienda("Mango", ref, c, fotos=[("https://m/002", "puesta")]))
+    pid = altas.desde_texto(ctx, "87070616-56").prenda.id
+    vaciar(ctx)
+    ctx.con.execute("UPDATE trabajos SET estado = 'pendiente', intentos = 0")
+    vaciar(ctx)
+    assert len(fotos.de_prenda(ctx.con, pid)) == 1

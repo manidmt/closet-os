@@ -119,7 +119,7 @@ def test_fotos_de_mango_solo_las_que_existen(http_falso):
     for v in ("001", "002", "020"):
         rutas[base + v] = httpx.Response(200, headers={"content-type": "image/jpeg"})
     f = mango.ficha("87070616", "56")
-    assert f.fotos == [(base + "002?wid=1024", "puesta"), (base + "001?wid=1024", "puesta"), (base + "020?wid=1024", "tejido")]
+    assert f.fotos == [(base + "002?wid=1024", "puesta"), (base + "001?wid=1024", "puesta"), (base + "020?wid=200", "tejido")]
 
 
 def test_colores_de_mango(http_falso):

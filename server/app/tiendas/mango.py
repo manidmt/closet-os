@@ -13,7 +13,7 @@ PAUSA = 0.2
 
 
 def foto(ref: str, color: str, vista: str = "002") -> str:
-    return f"https://media.mango.com/is/image/punto/{ref}-{color}-{vista}?wid=1024"
+    return f"https://media.mango.com/is/image/punto/{ref}-{color}-{vista}?wid={200 if vista == '020' else 1024}"
 
 
 def _existe(url: str) -> bool:
