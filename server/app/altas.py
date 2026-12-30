@@ -18,8 +18,8 @@ from .fotos import Clase, Foto
 from .ia.base import Vista
 from .prendas import Prenda
 from .tiendas import mango, pagina, red, zara
-from .tiendas.ficha import FichaTienda, Referencia, TiendaBloquea, corte_en_texto, leer_referencia, titulo
-from .tiendas.pagina import PaginaCruda
+from .tiendas.ficha import INDITEX, RECHAZAN, FichaTienda, Referencia, TiendaBloquea, corte_en_texto, leer_referencia, marca_de_url, titulo
+from .tiendas.pagina import PaginaCruda, color_en_url
 from .trabajador import MANEJADORES, Contexto
 from .vocabulario import OPCIONES, normal
 
@@ -39,17 +39,29 @@ class ResultadoAlta:
 
 # --- Entradas -----------------------------------------------------------------
 
-def desde_texto(ctx: Contexto, texto: str, forzar: bool = False) -> ResultadoAlta:
-    texto = texto.strip()
+def desde_texto(ctx: Contexto, texto: str, forzar: bool = False, datos: dict | None = None, color: str | None = None) -> ResultadoAlta:
+    """`datos` es lo que ya sabe el usuario, por ejemplo de un pedido. `color`, el nombre que le da la tienda: vale hasta que se mida el tono."""
+    datos = datos or {}
+    prendas.validar(ctx.con, datos)
+    r = _desde_texto(ctx, texto.strip(), forzar, ", ".join(filter(None, (datos.get("nombre"), color))) or None)
+    if r.prenda and (datos or color):
+        with transaccion(ctx.con):
+            prendas.actualizar(ctx.con, r.prenda.id, datos, "usuario")
+            prendas.actualizar(ctx.con, r.prenda.id, {"tono": color}, "foto")
+        return situacion(ctx.con, r.prenda.id)
+    return r
+
+
+def _desde_texto(ctx: Contexto, texto: str, forzar: bool, pista: str | None) -> ResultadoAlta:
     if m := re.search(r"https?://\S+", texto):
-        return _desde_enlace(ctx, m[0], forzar)
+        return _desde_enlace(ctx, m[0], forzar, pista)
     ref = leer_referencia(texto)
     if not ref:
-        raise ValueError("No reconozco ninguna referencia ni enlace. Ejemplos: 4860/106/505 (Zara), 87070616-56 (Mango)")
-    return _desde_referencia(ctx, ref, forzar)
+        raise ValueError("No reconozco ninguna referencia ni enlace. Ejemplos: 4860/106/505 (Zara), 87070616-56 (Mango), Pull&Bear 7232/542")
+    return _desde_referencia(ctx, ref, forzar, pista)
 
 
-def _desde_referencia(ctx: Contexto, ref: Referencia, forzar: bool, enlace: str | None = None) -> ResultadoAlta:
+def _desde_referencia(ctx: Contexto, ref: Referencia, forzar: bool, pista: str | None, enlace: str | None = None) -> ResultadoAlta:
     if not forzar and (iguales := prendas.por_referencia(ctx.con, ref.marca, ref.ref, ref.color)):
         return ResultadoAlta(None, "completa", iguales)
     if ref.marca == "Mango" and not ref.color:
@@ -60,14 +72,14 @@ def _desde_referencia(ctx: Contexto, ref: Referencia, forzar: bool, enlace: str 
         if ref.marca == "Mango" and not ref.color:
             prendas.anotar(ctx.con, p.id, {"aviso": "Mango ya no tiene fotos de esta referencia. Sube una foto tuya."})
         else:
-            _encolar_referencia(ctx, p.id, ref)
+            _encolar_referencia(ctx, p.id, ref, pista)
     return situacion(ctx.con, p.id)
 
 
-def _desde_enlace(ctx: Contexto, url: str, forzar: bool) -> ResultadoAlta:
-    servidor = f".{urlsplit(url).hostname or ''}"
-    if servidor.endswith(".zara.com") and (ref := leer_referencia(urlsplit(url).path)):
-        return _desde_referencia(ctx, ref, forzar, url)
+def _desde_enlace(ctx: Contexto, url: str, forzar: bool, pista: str | None) -> ResultadoAlta:
+    marca = marca_de_url(url)
+    if marca in INDITEX and (ref := leer_referencia(urlsplit(url).path)):
+        return _desde_referencia(ctx, Referencia(marca, ref.ref, ref.color or color_en_url(url)), forzar, pista, url)
     if not forzar and (iguales := _con_enlace(ctx, url)):
         return ResultadoAlta(None, "completa", iguales)
     red.comprobar_publica(url)
@@ -88,7 +100,7 @@ def desde_pagina(ctx: Contexto, p: PaginaCruda, forzar: bool = False) -> Resulta
     with transaccion(ctx.con):
         nueva = _borrador(ctx, {}, "tienda")
         _aplicar_ficha(ctx, nueva.id, ficha)
-        if ficha.marca != "Zara" and ficha.fotos:
+        if ficha.marca not in RECHAZAN and ficha.fotos:
             trabajos.encolar(ctx.con, "bajar_fotos", {"prenda_id": nueva.id, "fotos": ficha.fotos}, f"fotos:{nueva.id}")
     return situacion(ctx.con, nueva.id)
 
@@ -134,7 +146,7 @@ def situacion(con, prenda_id: int) -> ResultadoAlta:
         siguiente = "bajar_fotos"
     else:
         siguiente = "completa" if p.foto_id else "pedir_foto"
-    enlace = p.enlace or (zara.enlace_busqueda(p.referencia) if p.marca == "Zara" and p.referencia else None)
+    enlace = p.enlace or (zara.enlace_busqueda(p.referencia, p.marca) if p.marca in RECHAZAN and p.referencia else None)
     return ResultadoAlta(p, siguiente, enlace=enlace)
 
 
@@ -172,9 +184,9 @@ def _con_enlace(ctx: Contexto, url: str) -> list[Prenda]:
     return [p for p in prendas.buscar(ctx.con, estado=None) if p.enlace == url and p.estado != "archivada"]
 
 
-def _encolar_referencia(ctx: Contexto, prenda_id: int, ref: Referencia) -> None:
-    carga = {"prenda_id": prenda_id, "ref": ref.ref, "color": ref.color}
-    trabajos.encolar(ctx.con, "alta_zara" if ref.marca == "Zara" else "alta_mango", carga, f"ref:{prenda_id}:{ref.ref}:{ref.color}")
+def _encolar_referencia(ctx: Contexto, prenda_id: int, ref: Referencia, pista: str | None = None) -> None:
+    carga = {"prenda_id": prenda_id, "marca": ref.marca, "ref": ref.ref, "color": ref.color, "pista": pista}
+    trabajos.encolar(ctx.con, "alta_mango" if ref.marca == "Mango" else "alta_buscada", carga, f"ref:{prenda_id}:{ref.ref}:{ref.color}")
 
 
 def _encolar_analisis(ctx: Contexto, prenda_id: int) -> None:
@@ -198,7 +210,7 @@ def _aplicar_ficha(ctx: Contexto, prenda_id: int, f: FichaTienda, origen="tienda
     prendas.actualizar(ctx.con, prenda_id, {
         "marca": f.marca, "referencia": f.referencia, "codigo_color": f.codigo_color, "nombre": f.nombre, "precio": f.precio, "composicion": f.composicion,
         "enlace": f.enlace, "corte": corte_en_texto(f.nombre) or corte_en_texto(f.descripcion), "tejido": _tejido(f.composicion)}, origen)
-    if f.marca == "Zara":  # las baja el navegador del usuario
+    if f.marca in RECHAZAN:  # las baja el navegador del usuario
         prendas.anotar(ctx.con, prenda_id, {"fotos_pendientes": f.fotos[:MAX_FOTOS_TIENDA]})
 
 
@@ -246,15 +258,15 @@ def _avisar(ctx: Contexto, prenda_id: int, aviso: str | None) -> None:
 
 # --- Trabajos -----------------------------------------------------------------
 
-def _alta_zara(ctx: Contexto, c: dict) -> None:
-    ficha = ctx.ia.buscar_ficha(Referencia("Zara", c["ref"], c["color"]))
+def _alta_buscada(ctx: Contexto, c: dict) -> None:
+    ficha = ctx.ia.buscar_ficha(Referencia(c["marca"], c["ref"], c["color"]), c["pista"])
     if not ficha:
         return _avisar(ctx, c["prenda_id"], "No he encontrado esta referencia. Sube una captura de la tienda o una foto tuya.")
     with transaccion(ctx.con):
         _aplicar_ficha(ctx, c["prenda_id"], ficha)
         if not ficha.fotos:
             _avisar(ctx, c["prenda_id"], "He encontrado la ficha, pero sin fotos de ese color. Sube una captura o una foto tuya.")
-        elif not c["color"]:
+        elif not c["color"] and c["marca"] in INDITEX:
             _avisar(ctx, c["prenda_id"], "No sé de qué color es la tuya: comprueba la foto o escribe la referencia completa, con el color al final.")
 
 
@@ -312,7 +324,7 @@ def _analizar_foto(ctx: Contexto, c: dict) -> None:
     pid, modo = c["prenda_id"], c["modo"]
     foto = fotos.obtener(ctx.con, c["foto_id"])
     a = ctx.ia.analizar(fotos.para_ia(foto, ctx.ajustes.tapar_cara), modo)
-    ref = leer_referencia("/".join(filter(None, (a.referencia, a.codigo_color)))) or leer_referencia(a.referencia or "")
+    ref = leer_referencia(f"{a.marca or ''} {'/'.join(filter(None, (a.referencia, a.codigo_color)))}") or leer_referencia(f"{a.marca or ''} {a.referencia or ''}")
     with transaccion(ctx.con):
         if modo != "prenda":
             datos = {"marca": ref.marca if ref else titulo(a.marca), "referencia": ref.ref if ref else a.referencia, "codigo_color": ref.color if ref else a.codigo_color,
@@ -331,7 +343,7 @@ def _analizar_foto(ctx: Contexto, c: dict) -> None:
                 _elegir_principal(ctx.con, pid)
             _medir_tono(ctx, pid)
             poner_nombre(ctx.con, pid)
-        if ref and (ref.marca == "Zara" or ref.color) and not prendas.obtener(ctx.con, pid).enlace:
+        if ref and (ref.marca != "Mango" or ref.color) and not prendas.obtener(ctx.con, pid).enlace:
             _encolar_referencia(ctx, pid, ref)
 
 
@@ -345,7 +357,7 @@ def _generar_plano(ctx: Contexto, c: dict) -> None:
 
 
 MANEJADORES |= {
-    "alta_zara": _alta_zara, "alta_mango": _alta_mango, "datos_mango": _datos_mango, "alta_enlace": _alta_enlace,
+    "alta_buscada": _alta_buscada, "alta_mango": _alta_mango, "datos_mango": _datos_mango, "alta_enlace": _alta_enlace,
     "bajar_fotos": lambda ctx, c: _bajar(ctx, c["prenda_id"], c["fotos"]),
     "analizar_prenda": _analizar_prenda, "analizar_foto": _analizar_foto, "generar_plano": _generar_plano,
 }

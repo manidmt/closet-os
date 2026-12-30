@@ -11,7 +11,8 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from ..tiendas.ficha import FichaTienda, Referencia, fotos_zara, titulo
+from ..tiendas.ficha import DOMINIOS, INDITEX, FichaTienda, Referencia, es_de, fotos_corte_ingles, fotos_inditex, titulo
+from ..tiendas.pagina import color_en_url
 from ..vocabulario import OPCIONES, TIPOS, TONOS
 from .base import Analisis, CupoAgotado, FalloIA, Modo, Veredicto, Vista
 
@@ -143,18 +144,27 @@ class Codex:
                 raise FalloIA("La IA no generó la imagen")
             shutil.copyfile(hecha, salida)
 
-    def buscar_ficha(self, ref: Referencia) -> FichaTienda | None:
-        sitio = {"Zara": "zara.com (mejor /es/es/; si no está, otro país de zara.com, nunca zara.cn)", "Mango": "shop.mango.com (mejor /es/es/)"}[ref.marca]
+    def buscar_ficha(self, ref: Referencia, pista: str | None = None) -> FichaTienda | None:
+        en_url = INDITEX[ref.marca][2] + ref.ref.replace("/", "") if ref.marca in INDITEX else ref.ref
+        sitio = {"Zara": "zara.com (mejor /es/es/; si no está, otro país de zara.com, nunca zara.cn)", "Mango": "shop.mango.com (mejor /es/es/)",
+                 "El Corte Inglés": "elcorteingles.es/moda-hombre/ (sus fotos, en dam.elcorteingles.es, llevan la referencia en el nombre)"}.get(
+                     ref.marca, f"{DOMINIOS[ref.marca]}, de cualquier país o idioma (su URL contiene {en_url}: busca ese texto, y el nombre en español y en inglés)")
         d = self._preguntar(
-            f"Busca en la web la prenda de {ref.marca} con referencia {ref.ref}{f', código de color {ref.color}' if ref.color else ''}. Usa solo la búsqueda web. "
-            f"Abre la ficha oficial en {sitio} y copia nombre, URL del producto, composición, precio en euros, descripción y TODAS las URL directas de las fotos del producto. "
+            f"Busca en la web la prenda de {ref.marca} con referencia {ref.ref}{f', código de color {ref.color}' if ref.color else ''}{f' (en el pedido pone: {pista})' if pista else ''}. Usa solo la búsqueda web. "
+            f"Abre la ficha oficial en {sitio} y copia nombre, URL del producto, composición, precio en euros, descripción y TODAS las URL directas de las fotos del producto{', solo en ese color' if pista else ''}. "
             "Devuelve únicamente datos vistos en una página que contenga esa referencia. Si no aparece, encontrada=false y lo demás null. No inventes ni deduzcas URL.",
             FICHA, extra=("-c", 'web_search="live"'), limite=self.limite_largo)
-        url = urlsplit(d["url_producto"] or "")
-        dominio, marca_en_url = ("zara.com", "p0" + ref.ref.replace("/", "")) if ref.marca == "Zara" else ("mango.com", ref.ref)
-        if not d["encontrada"] or not f".{url.hostname or ''}".endswith("." + dominio) or marca_en_url not in url.path:
+        url, color, fotos = d["url_producto"] or "", ref.color, []
+        if not d["encontrada"] or not es_de(url, DOMINIOS[ref.marca]):
             return None
-        color, fotos = fotos_zara(d["imagenes"], ref.color) if ref.marca == "Zara" else (ref.color, [])
+        if ref.marca == "El Corte Inglés":  # su URL no lleva la referencia, pero sus fotos sí
+            _, fotos = fotos_corte_ingles(d["imagenes"], ref.ref)
+            if not fotos:
+                return None
+        elif en_url not in urlsplit(url).path:
+            return None
+        elif ref.marca in INDITEX:
+            color, fotos = fotos_inditex(ref.marca, d["imagenes"], ref.color or color_en_url(url))
         return FichaTienda(ref.marca, ref.ref, color, titulo(d["nombre"]), d["precio"], d["composicion"], d["descripcion"], d["url_producto"], fotos)
 
 

@@ -75,6 +75,52 @@ def test_foto_del_navegador_completa_el_borrador(ctx):
     assert altas.situacion(ctx.con, pid).siguiente == "completa"
 
 
+DAM = "https://dam.elcorteingles.es/producto/www-001004913601243-00.jpg"
+FICHA_ECI = FichaTienda("El Corte Inglés", "001004913601243", None, "Jersey liso - Dustin", None, "95 % Algodón, 5 % Cashmere", None, "https://www.elcorteingles.es/moda-hombre/A58121799/", [(DAM, "puesta")])
+PEDIDO = {"nombre": "Jersey media cremallera algodón-cashmere", "tipo": "jersey", "talla": "M", "fecha_compra": "2026-10-01"}
+
+
+def test_alta_desde_un_pedido(ctx, sin_red):
+    ctx.ia.fichas["001004913601243"] = FICHA_ECI
+    pid = altas.desde_texto(ctx, "001004913601243005", datos=PEDIDO, color="marrón claro").prenda.id
+    vaciar(ctx)
+    p = prendas.obtener(ctx.con, pid)
+    assert (p.marca, p.nombre, p.papel, p.talla, p.fecha_compra, p.tejido) == ("El Corte Inglés", PEDIDO["nombre"], "arriba", "M", "2026-10-01", "algodón")
+    assert (p.tono, p.tono_hex, p.origenes["tono"], p.origenes["talla"]) == ("marrón claro", None, "foto", "usuario")
+    assert p.fotos_pendientes == [[DAM, "puesta"]] and p.aviso is None and sin_red == []       # la referencia ya lleva el color
+    assert ("ficha", "001004913601243", None, "Jersey media cremallera algodón-cashmere, marrón claro") in ctx.ia.llamadas
+
+
+def test_el_color_del_pedido_cede_ante_el_medido(ctx):
+    ctx.ia.fichas["001004913601243"] = FICHA_ECI
+    ctx.ia.analisis["prenda"] = Analisis([VISTA])
+    pid = altas.desde_texto(ctx, "001004913601243005", datos=PEDIDO, color="marrón claro").prenda.id
+    vaciar(ctx)
+    altas.foto_de_tienda(ctx, pid, DAM, prenda_sobre_fondo("#43392c"))
+    vaciar(ctx)
+    p = prendas.obtener(ctx.con, pid)
+    assert p.tono == "caqui oscuro" and p.nombre == PEDIDO["nombre"] and p.tipo == "jersey"
+
+
+def test_alta_con_datos_malos_no_deja_borrador(ctx):
+    with pytest.raises(ValueError, match="fecha_compra"):
+        altas.desde_texto(ctx, "Pull&Bear 7232/542", datos={"fecha_compra": "26 nov"})
+    assert prendas.buscar(ctx.con, estado=None) == []
+
+
+def test_enlace_de_pull_and_bear_es_su_referencia(ctx):
+    p = altas.desde_texto(ctx, "https://www.pullandbear.com/es/camiseta-stwd-l07232542?colorId=401").prenda
+    assert (p.marca, p.referencia, p.codigo_color) == ("Pull&Bear", "7232/542", "401")
+    vaciar(ctx)
+    s = altas.situacion(ctx.con, p.id)
+    assert s.siguiente == "pedir_foto" and s.enlace.startswith("https://www.pullandbear.com")
+
+
+def test_repetida_de_otra_tienda_no_se_confunde(ctx):
+    prendas.crear(ctx.con, {"marca": "Zara", "referencia": "7232/542"}, "tienda", estado="activa")
+    assert altas.desde_texto(ctx, "Pull&Bear 7232/542").ya_existe == []
+
+
 def test_foto_no_pendiente_se_rechaza(ctx, jpg):
     p = prendas.crear(ctx.con, {"nombre": "X"}, "tienda")
     with pytest.raises(ValueError):

@@ -2,13 +2,21 @@
 import re
 from dataclasses import dataclass, field
 from typing import Literal
+from urllib.parse import urlsplit
 
 from ..fotos import Clase
 
 
+Marca = Literal["Zara", "Mango", "Massimo Dutti", "Pull&Bear", "El Corte Inglés"]
+# Mismo grupo, mismas referencias y mismos nombres de foto: dominio, servidor de fotos y prefijo de la referencia en la URL
+INDITEX = {"Zara": ("zara.com", "static.zara.net", "p0"), "Massimo Dutti": ("massimodutti.com", "static.massimodutti.net", "l0"), "Pull&Bear": ("pullandbear.com", "static.pullandbear.net", "l0")}
+DOMINIOS = {**{m: d for m, (d, _, _) in INDITEX.items()}, "Mango": "mango.com", "El Corte Inglés": "elcorteingles.es"}
+RECHAZAN = {*INDITEX, "El Corte Inglés"}  # no atienden al servidor: ni se visitan, y las fotos las baja el navegador del usuario
+
+
 @dataclass
 class Referencia:
-    marca: Literal["Zara", "Mango"]
+    marca: Marca
     ref: str
     color: str | None = None
 
@@ -39,12 +47,29 @@ def color_zara(url: str) -> str | None:
     return m and m[1]
 
 
-def fotos_zara(urls: list[str], color: str | None) -> tuple[str | None, list[tuple[str, Clase]]]:
+def es_de(url: str, dominio: str) -> bool:
+    return f".{urlsplit(url).hostname or ''}".endswith("." + dominio)
+
+
+def marca_de_url(url: str) -> Marca | None:
+    return next((m for m, d in DOMINIOS.items() if es_de(url, d)), None)
+
+
+def fotos_inditex(marca: str, urls: list[str], color: str | None) -> tuple[str | None, list[tuple[str, Clase]]]:
     """Fotos oficiales de un solo color, con la de la prenda en plano primero."""
-    buenas = list(dict.fromkeys(u for u in urls if u.startswith("https://static.zara.net/") and color_zara(u)))
+    buenas = list(dict.fromkeys(u for u in urls if u.startswith(f"https://{INDITEX[marca][1]}/") and color_zara(u)))
+    if marca != "Zara":  # piden 4000 px, y la «-r» es la muestra de color del botón
+        buenas = sorted((re.sub(r"([?&]w=)\d{4}\b", r"\g<1>1500", u) for u in buenas if not re.search(r"-r\d*\.jpg", u)), key=lambda u: re.search(r"-[a-z]\d*\.jpg", u)[0])
     color = color or (color_zara(buenas[0]) if buenas else None)
     buenas = sorted((u for u in buenas if color_zara(u) == color), key=lambda u: clase_zara(u) != "plano")
     return color, [(u, clase_zara(u)) for u in buenas]
+
+
+def fotos_corte_ingles(urls: list[str], ref: str | None = None) -> tuple[str | None, list[tuple[str, Clase]]]:
+    """Las fotos llevan la referencia en el nombre, así que también sirven para saberla. Las «-s0» son repeticiones."""
+    vistas = {u: m[1] for u in urls if (m := re.fullmatch(r"https://dam\.elcorteingles\.es/producto/www-(\d{15})-\d+\.jpg(?:\?.*)?", u))}
+    ref = ref or next(iter(vistas.values()), None)
+    return ref, [(u, "puesta") for u in sorted(vistas) if vistas[u] == ref]
 
 
 def titulo(texto: str | None) -> str | None:
@@ -53,11 +78,20 @@ def titulo(texto: str | None) -> str | None:
     return (texto.capitalize() if texto.isupper() else texto) or None
 
 
+def _marca_inditex(texto: str) -> Marca:
+    """Zara, Pull&Bear y Massimo Dutti numeran igual: sin más pistas, Zara."""
+    if re.search(r"pull\s*(?:&|and|y)?\s*bear", texto, re.I):
+        return "Pull&Bear"
+    return "Massimo Dutti" if re.search(r"massimo\s*dutti", texto, re.I) else "Zara"
+
+
 def leer_referencia(texto: str) -> Referencia | None:
+    if m := re.search(r"(?<!\d)(00\d{13})(?:\d{3})?(?!\d)", texto):  # ya incluye el color; las tres últimas cifras son la talla
+        return Referencia("El Corte Inglés", m[1])
     if m := re.search(r"(?<![\d/])(\d{4})\s*/\s*(\d{3})(?:\s*/\s*(\d{3}))?(?![\d/])", texto):
-        return Referencia("Zara", f"{m[1]}/{m[2]}", m[3])
+        return Referencia(_marca_inditex(texto), f"{m[1]}/{m[2]}", m[3])
     if m := re.search(r"(?<!\d)0(\d{4})(\d{3})(\d{3})?(?!\d)", texto):  # como sale en la web y en el código de barras
-        return Referencia("Zara", f"{m[1]}/{m[2]}", m[3])
+        return Referencia(_marca_inditex(texto), f"{m[1]}/{m[2]}", m[3])
     if m := re.search(r"(?<!\d)([1-9]\d{3}) ?(\d{4})(?:\s*[-/ ]\s*(\d{2}))?(?!\d)", texto):
         return Referencia("Mango", m[1] + m[2], m[3])
     return None

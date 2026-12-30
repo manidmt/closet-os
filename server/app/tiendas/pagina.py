@@ -3,10 +3,10 @@ import json
 import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 from . import red
-from .ficha import FichaTienda, TiendaBloquea, fotos_zara, leer_referencia, titulo
+from .ficha import INDITEX, RECHAZAN, FichaTienda, TiendaBloquea, fotos_corte_ingles, fotos_inditex, leer_referencia, marca_de_url, titulo
 
 
 @dataclass
@@ -113,10 +113,6 @@ def _precio(producto: dict, p: PaginaCruda) -> float | None:
     return _numero(m[1]) if m else None
 
 
-def _es(url: str, dominio: str) -> bool:
-    return f".{urlsplit(url).hostname or ''}".endswith("." + dominio)
-
-
 def interpretar(p: PaginaCruda) -> FichaTienda:
     prod, metas = _producto(p.jsonld), p.metas
     nombre = _texto(prod.get("name")) or metas.get("itemprop:name") or metas.get("og:title")
@@ -126,11 +122,15 @@ def interpretar(p: PaginaCruda) -> FichaTienda:
         marca=titulo(_texto(prod.get("brand")) or metas.get("og:site_name")), referencia=_texto(prod.get("sku") or prod.get("mpn")) or metas.get("itemprop:mpn"),
         nombre=titulo(nombre), precio=_precio(prod, p), composicion=_composicion_en_texto(p.texto),
         descripcion=_texto(prod.get("description")) or metas.get("description") or metas.get("og:description"), enlace=p.url)
-    if _es(p.url, "zara.com"):
-        ref = leer_referencia(p.texto) or leer_referencia(urlsplit(p.url).path)
-        f.marca, f.referencia, color = "Zara", ref and ref.ref, ref and ref.color
-        f.codigo_color, f.fotos = fotos_zara(imagenes, color)
-    elif _es(p.url, "mango.com"):
+    marca = marca_de_url(p.url)
+    if marca in INDITEX:
+        ref = (leer_referencia(p.texto) if marca == "Zara" else None) or leer_referencia(urlsplit(p.url).path)
+        f.marca, f.referencia, color = marca, ref and ref.ref, (ref and ref.color) or color_en_url(p.url)
+        f.codigo_color, f.fotos = fotos_inditex(marca, imagenes, color)
+    elif marca == "El Corte Inglés":
+        f.marca = marca
+        f.referencia, f.fotos = fotos_corte_ingles(imagenes)
+    elif marca == "Mango":
         f.marca = "Mango"
         if m := re.search(r"/(\d{8})(?:/(\d{2}))?(?:/|$)", urlsplit(p.url).path):
             f.referencia, f.codigo_color = m[1], m[2]
@@ -138,6 +138,12 @@ def interpretar(p: PaginaCruda) -> FichaTienda:
     else:
         f.fotos = [(u, "puesta") for u in dict.fromkeys(imagenes)][:6]
     return f
+
+
+def color_en_url(url: str) -> str | None:
+    """Pull&Bear lo lleva como colorId=401."""
+    color = parse_qs(urlsplit(url).query).get("colorId", [""])[0]
+    return color if re.fullmatch(r"\d{3}", color) else None
 
 
 class Navegador:
@@ -160,8 +166,8 @@ class Navegador:
 
 
 def abrir(url: str, navegador) -> PaginaCruda:
-    if _es(url, "zara.com"):
-        raise TiendaBloquea("Zara no deja abrir sus páginas desde aquí")
+    if (marca := marca_de_url(url)) in RECHAZAN:
+        raise TiendaBloquea(f"{marca} no deja abrir sus páginas desde aquí")
     red.comprobar_publica(url)
     estado, html, texto, final = navegador.visitar(url)
     if estado in (401, 403, 429):

@@ -72,8 +72,8 @@ class IAFalsa:
         self._apuntar("plano", descripcion)
         Image.new("RGB", (30, 40), "#ff00ff").save(salida)
 
-    def buscar_ficha(self, ref):
-        self._apuntar("ficha", ref.ref, ref.color)
+    def buscar_ficha(self, ref, pista=None):
+        self._apuntar("ficha", ref.ref, ref.color, *([pista] if pista else []))
         return self.fichas.get(ref.ref)
 
 

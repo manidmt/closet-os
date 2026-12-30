@@ -27,6 +27,13 @@ def test_lee_referencias(texto, esperado):
     assert leer_referencia(texto) == (esperado and Referencia(*esperado))
 
 
+@pytest.mark.parametrize("texto,esperado", [
+    ("Pull&Bear 7232/542", ("Pull&Bear", "7232/542", None)), ("pull and bear 7232/542/401", ("Pull&Bear", "7232/542", "401")), ("Massimo Dutti ref 3701/525", ("Massimo Dutti", "3701/525", None)),
+    ("REF 001004913601151005", ("El Corte Inglés", "001004913601151", None)), ("001004913601151", ("El Corte Inglés", "001004913601151", None))])
+def test_lee_referencias_de_otras_tiendas(texto, esperado):
+    assert leer_referencia(texto) == Referencia(*esperado)
+
+
 @pytest.mark.parametrize("texto", ["pantalón negro", "", "612345678", "12/12/2026"])
 def test_texto_sin_referencia_es_none(texto):
     assert leer_referencia(texto) is None
@@ -55,6 +62,21 @@ def test_interpreta_zara(pagina_zara):
     assert (f.marca, f.referencia, f.codigo_color, f.nombre, f.precio) == ("Zara", "4860/106", "505", "Pantalón balloon fit estructura", 29.95)
     assert f.composicion == "98% algodón, 2% elastano"
     assert f.fotos[0][1] == "plano" and "-e1" in f.fotos[0][0] and len(f.fotos) == 3
+
+
+def test_interpreta_pull_and_bear_desde_el_marcador():
+    base = "https://static.pullandbear.net/assets/public/a/b"
+    f = interpretar(PaginaCruda("https://www.pullandbear.com/es/camiseta-stwd-l07232542?colorId=401", [], {"og:title": "Camiseta STWD"}, "",
+                                [f"{base}/07232542401-a1/07232542401-a1.jpg?w=4000", f"{base}/07232542800-a1/07232542800-a1.jpg", "https://otra.com/07232542401-a1.jpg"]))
+    assert (f.marca, f.referencia, f.codigo_color) == ("Pull&Bear", "7232/542", "401")
+    assert f.fotos == [(f"{base}/07232542401-a1/07232542401-a1.jpg?w=1500", "puesta")]
+
+
+def test_interpreta_el_corte_ingles_desde_el_marcador():
+    dam = "https://dam.elcorteingles.es/producto/www-001004913601151"
+    f = interpretar(PaginaCruda("https://www.elcorteingles.es/moda-hombre/A58110280-jersey/", [], {"og:title": "Jersey"}, "100 % Algodón", [f"{dam}-01.jpg", f"{dam}-00.jpg", f"{dam}-s0.jpg"]))
+    assert (f.marca, f.referencia, f.codigo_color) == ("El Corte Inglés", "001004913601151", None)
+    assert f.fotos == [(f"{dam}-00.jpg", "puesta"), (f"{dam}-01.jpg", "puesta")]
 
 
 def test_interpreta_otra_tienda():
@@ -87,10 +109,11 @@ def test_bloqueo_no_reintenta(monkeypatch, estado):
     assert n.visitas == 1
 
 
-def test_enlaces_de_zara_no_se_visitan():
+@pytest.mark.parametrize("url", ["https://www.zara.com/es/es/x-p04860106.html", "https://www.pullandbear.com/es/x-l07232542", "https://www.massimodutti.com/es/x-l03701525", "https://www.elcorteingles.es/moda-hombre/A1-x/"])
+def test_tiendas_que_bloquean_no_se_visitan(url):
     n = NavegadorFalso(200)
     with pytest.raises(TiendaBloquea):
-        pagina.abrir("https://www.zara.com/es/es/x-p04860106.html", n)
+        pagina.abrir(url, n)
     assert n.visitas == 0
 
 

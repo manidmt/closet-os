@@ -75,7 +75,7 @@ def _prenda(fila: sqlite3.Row) -> Prenda:
     return Prenda(**datos)
 
 
-def _validar(con, datos: dict[str, Any]) -> None:
+def validar(con, datos: dict[str, Any]) -> None:
     for campo, valor in datos.items():
         if campo not in EDITABLES:
             raise ValueError(f"{campo}: no es un dato editable")
@@ -120,7 +120,7 @@ def crear(con, datos: dict, origen: Origen, estado: str = "borrador") -> Prenda:
     if estado not in ESTADOS:
         raise ValueError(f"estado: opciones {', '.join(ESTADOS)}")
     with transaccion(con):
-        _validar(con, datos)
+        validar(con, datos)
         pid = con.execute("INSERT INTO prendas (estado) VALUES (?)", (estado,)).lastrowid
         return actualizar(con, pid, datos, origen)
 
@@ -128,7 +128,7 @@ def crear(con, datos: dict, origen: Origen, estado: str = "borrador") -> Prenda:
 def actualizar(con, prenda_id: int, cambios: dict, origen: Origen) -> Prenda:
     """Aplica solo los datos cuyo origen actual no es más fiable. Vaciar un dato es cosa del usuario."""
     with transaccion(con):
-        _validar(con, cambios)
+        validar(con, cambios)
         actual = obtener(con, prenda_id)
         if cambios.get("tipo") and "papel" not in cambios:
             cambios = {**cambios, "papel": TIPOS[cambios["tipo"]]}

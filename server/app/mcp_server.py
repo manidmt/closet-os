@@ -63,13 +63,14 @@ def crear_servidor(ajustes: Ajustes) -> MCPServer:
             return [{**_resumen(p), "foto_generada_por_ia": foto.procedencia == "ia"}, Image(data=fotos.miniatura(foto, 960).read_bytes(), format="webp")]
 
     @s.tool(annotations=ESCRIBE)
-    def crear_prenda(texto: str, forzar: bool = False) -> dict:
-        """Da de alta una prenda como borrador a partir de una referencia (4860/106/505 de Zara, 87070616-56 de Mango) o de un enlace de tienda.
+    def crear_prenda(texto: str, forzar: bool = False, datos: dict[str, Any] | None = None, color: str | None = None) -> dict:
+        """Da de alta una prenda como borrador a partir de una referencia (4860/106/505 de Zara, 87070616-56 de Mango, «Pull&Bear 7232/542», «Massimo Dutti 3701/525», 18 cifras de El Corte Inglés) o de un enlace de tienda.
 
-        Se completa sola en segundo plano; las fotos de Zara se bajan cuando el usuario abre la prenda en la app.
+        datos: lo que diga el usuario o su pedido (nombre, tipo, talla, fecha_compra, precio). color: el nombre que le da la tienda.
+        Se completa sola en segundo plano; las fotos que la tienda no da al servidor se bajan cuando el usuario abre la prenda en la app.
         Si ya existe la devuelve en ya_existe; usa forzar solo si el usuario dice que tiene otra igual."""
         with abierta() as con:
-            r = altas.desde_texto(Contexto(con, ajustes, None), texto, forzar)
+            r = altas.desde_texto(Contexto(con, ajustes, None), texto, forzar, datos, color)
         return {"siguiente": r.siguiente, "prenda": r.prenda and _resumen(r.prenda), "ya_existe": [_resumen(p) for p in r.ya_existe], "colores": [c for c, _ in r.colores]}
 
     @s.tool(annotations=ESCRIBE)

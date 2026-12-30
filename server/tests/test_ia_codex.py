@@ -139,6 +139,25 @@ def test_ficha_de_mango_exige_la_referencia(codex_falso):
     assert codex_falso.ia.buscar_ficha(Referencia("Mango", "87070616", "56")) is None
 
 
+def test_ficha_de_massimo_dutti(codex_falso):
+    base = "https://static.massimodutti.net/assets/public/a"
+    fotos = [f"{base}/03701525211-o6/03701525211-o6.jpg?f=auto&w=4000", f"{base}/03701525211-r/03701525211-r.jpg?w=200", f"{base}/03701525211-o1/03701525211-o1.jpg?f=auto&w=4000"]
+    codex_falso.responde({**FICHA, "url_producto": "https://www.massimodutti.com/ww/es/pantalon-l03701525?pelement=1", "imagenes": fotos})
+    f = codex_falso.ia.buscar_ficha(Referencia("Massimo Dutti", "3701/525"), "pantalón pinzas, gris topo")
+    assert (f.marca, f.codigo_color) == ("Massimo Dutti", "211")
+    assert f.fotos == [(f"{base}/03701525211-o1/03701525211-o1.jpg?f=auto&w=1500", "puesta"), (f"{base}/03701525211-o6/03701525211-o6.jpg?f=auto&w=1500", "puesta")]
+    assert "gris topo" in " ".join(codex_falso.args())
+    assert codex_falso.ia.buscar_ficha(Referencia("Pull&Bear", "3701/525")) is None
+
+
+def test_ficha_de_el_corte_ingles_se_valida_por_las_fotos(codex_falso):
+    dam = "https://dam.elcorteingles.es/producto/www-001004913601276"
+    codex_falso.responde({**FICHA, "url_producto": "https://www.elcorteingles.es/moda-hombre/A58189605-jersey/", "imagenes": [f"{dam}-01.jpg", f"{dam}-s0.jpg", f"{dam}-00.jpg"]})
+    f = codex_falso.ia.buscar_ficha(Referencia("El Corte Inglés", "001004913601276"))
+    assert f.fotos == [(f"{dam}-00.jpg", "puesta"), (f"{dam}-01.jpg", "puesta")] and f.codigo_color is None
+    assert codex_falso.ia.buscar_ficha(Referencia("El Corte Inglés", "001004913601151")) is None
+
+
 def test_tiempo_agotado_mata_el_proceso(codex_falso):
     codex_falso.responde(ANALISIS, espera=30)
     codex_falso.ia.limite = 0.5
