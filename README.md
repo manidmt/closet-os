@@ -21,6 +21,10 @@ Compila la web y arranca tres unidades de usuario: `closet-web` (127.0.0.1:8097)
 
 `closet.example.com` llega por el túnel de Cloudflare. La aplicación comprueba además el token de Access: sin `CLOSET_CF_DOMINIO`, `CLOSET_CF_AUD` y `CLOSET_EMAILS` lo rechaza todo. Tras crear la aplicación en Cloudflare Access, `despliegue/activar-acceso.sh` copia su código y reinicia la web.
 
+## Semana y maleta
+
+Hoy propone un outfit para hoy y los seis días siguientes, sin IA (`server/app/vestir.py`). El tiempo es de Open-Meteo, sin clave: solo se le mandan coordenadas con dos decimales y, al buscar una ciudad, su nombre. Se guarda tres horas; si falla, se propone por la época del año.
+
 ## Desarrollo
 
     cd server && CLOSET_SIN_ACCESO=1 CLOSET_DATOS=/ruta/a/una/copia .venv/bin/uvicorn --factory app.main:crear_app --port 8097

@@ -54,7 +54,7 @@ function UltimosDias({ dias, prendas }: { dias: Outfit[]; prendas: Map<number, P
 function TiempoDeHoy({ s }: { s: Semana }) {
   const [preguntar, setPreguntar] = useState(false);
   const t = s.dias[0]?.tiempo;
-  return <div className="flex min-h-10 flex-wrap items-center gap-x-3">
+  return <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
     {t && <Tiempo t={t} grande />}
     {s.tiempo.estado === "sin_ciudad" && s.casa ? <button className="sec text-left" onClick={() => setPreguntar(true)}>Decir en qué ciudad está {s.casa}</button>
       : s.ciudad && (s.casa ? <button className="py-2 text-suave underline decoration-linea underline-offset-4" title="Cambiar la ciudad de esta casa" onClick={() => setPreguntar(true)}>{s.ciudad}</button> : <span className="text-suave">{s.ciudad}</span>)}
@@ -127,6 +127,8 @@ export function Hoy() {
       if (o) void ir({ to: "/dia/$id", params: { id: String(o.id) } });
     } catch (e) { setFallo(e); } finally { setEnviando(false); }
   }
+  const hayDias = !!todas && !!s?.dias.slice(1).some((d) => d.prendas.length);
+  const maleta = <Link to="/maleta" className="py-1 text-sm underline">Hacer la maleta</Link>;
   return (
     <main className="pantalla">
       <Cabecera titulo={diaLargo(hoy())}>{casas && <select className="sec" aria-label="Estoy en" value={casas.actual} onChange={(e) => mudar.mutate(e.target.value)}>{casas.casas.map((c) => <option key={c}>{c}</option>)}</select>}</Cabecera>
@@ -134,7 +136,7 @@ export function Hoy() {
       <Aviso error={fallo ?? dias.error ?? semana.error ?? mudar.error} />
       <div className="grid gap-7 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-14">
         <section aria-label="Outfit de hoy" className="flex flex-col gap-3">
-          {s && todas ? <><TiempoDeHoy s={s} /><OutfitDeHoy s={s} mapa={mapa} /></> : !semana.error && <Cargando />}
+          {s && todas ? <><TiempoDeHoy s={s} /><OutfitDeHoy key={s.dias[0]?.fecha} s={s} mapa={mapa} /></> : !semana.error && <Cargando />}
           <div className="flex gap-2">
             {s?.dias[0]?.prendas.length && s.dias[0].estado !== "por_confirmar" ? s.dias[0].estado === "puesto" ? <Link to="/dia/$id" params={{ id: String(s.dias[0].outfit_id) }} className="sec flex-1 justify-center">Corregir</Link>
               : <Link to="/outfits" search={{ p: aTexto(s.dias[0].prendas), dia: s.dias[0].fecha }} className="sec flex-1 justify-center">Cambiar</Link> : null}
@@ -148,8 +150,9 @@ export function Hoy() {
               {o.foto_id ? <img src={urlFoto(o.foto_id)} alt="" className="mx-auto max-h-16 object-contain" /> : <span />}
               <span><span className="block font-semibold">{o.fecha === hoy() ? "Hoy" : diaLargo(o.fecha)} está por confirmar</span><span className="dato">{texto}</span></span><span className="text-sm font-semibold text-duda">{accion}</span></Link></li>); })}</ul>}
           {s?.viaje && <ElViaje v={s.viaje} />}
-          {s && todas && <section className="flex flex-col gap-4"><div className="flex items-baseline justify-between"><h2>Los próximos días</h2>{!s.viaje && <Link to="/maleta" className="py-1 text-sm underline">Hacer la maleta</Link>}</div>
-            {s.dias.slice(1).some((d) => d.prendas.length) && <Dias dias={s.dias.slice(1)} mapa={mapa} nombre="Los próximos días" casa={s.dias[0].casa} />}</section>}
+          {s && hayDias && <section className="flex flex-col gap-4"><div className="flex items-baseline justify-between"><h2>Los próximos días</h2>{!s.viaje && maleta}</div>
+            <Dias dias={s.dias.slice(1)} mapa={mapa} nombre="Los próximos días" casa={s.dias[0].casa} /></section>}
+          {s && !hayDias && !s.viaje && !!todas?.length && <p>{maleta}</p>}
         </div>
       </div>
       <section className="linea"><h2>Últimos siete días</h2><UltimosDias dias={dias.data ?? []} prendas={mapa} /></section>

@@ -128,9 +128,11 @@ test("lo planificado no sale como día por confirmar", async () => {
 });
 
 test("con el armario casi vacío dice qué falta y ofrece la maleta", async () => {
-  servidor({ "GET /api/semana": semana([diaSemana(hoy(), { estado: "nada", casa: "Pueblo" })], { casa: "Pueblo", falta: ["abajo", "calzado"] }) });
+  servidor({ "GET /api/prendas": ROPA, "GET /api/semana": semana([diaSemana(hoy(), { estado: "nada", casa: "Pueblo" })], { casa: "Pueblo", falta: ["abajo", "calzado"] }) });
   abrir("/");
   expect(await screen.findByText(/Para proponerte algo falta tener en Pueblo un pantalón y calzado/)).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Los próximos días" })).toBeNull();       // sin nada debajo sobra
+  expect(screen.getByRole("link", { name: "Hacer la maleta" })).toHaveAttribute("href", "/maleta");
 });
 
 test("si la semana falla, la foto del día sigue funcionando", async () => {
@@ -138,4 +140,15 @@ test("si la semana falla, la foto del día sigue funcionando", async () => {
   abrir("/");
   expect(await screen.findByText("roto")).toBeVisible();
   expect(screen.getByLabelText("Foto de hoy")).toBeEnabled();
+});
+
+test("si la app se queda abierta hasta el día siguiente, se puede volver a apuntar", async () => {
+  const s = SEMANA();
+  servidor({ "GET /api/prendas": ROPA, "GET /api/semana": () => s, "POST /api/dias": () => { s.dias[0] = { ...s.dias[0], estado: "puesto", outfit_id: 8 }; return outfit(8, { estado: "puesto" }); },
+    "PUT /api/casas/actual": () => { s.dias = [diaSemana(dentroDe(1), { prendas: OTRO })]; return { casas: ["Pueblo", "Madrid"], actual: "Pueblo" }; } });
+  abrir("/");
+  await userEvent.click(await screen.findByRole("button", { name: "Me lo pongo" }));
+  await screen.findByText("Apuntado para hoy");
+  await userEvent.selectOptions(screen.getByLabelText("Estoy en"), "Pueblo");       // cualquier cosa que refresque: ya es mañana
+  expect(await screen.findByRole("button", { name: "Me lo pongo" })).toBeEnabled();
 });
