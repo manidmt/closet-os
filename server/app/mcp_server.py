@@ -20,7 +20,7 @@ from .trabajador import Contexto
 
 LEE = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
 ESCRIBE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
-INTERNOS = {"origenes", "foto_id", "fotos_pendientes", "vieja_id", "tono_hex"}
+INTERNOS = {"origenes", "foto_id", "fotos_pendientes", "vieja_id", "tono_hex", "foto_procedencia"}
 
 
 def _resumen(p: prendas.Prenda) -> dict:

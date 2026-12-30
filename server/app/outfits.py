@@ -166,12 +166,16 @@ def procesar(ctx: Contexto, outfit_id: int) -> None:
         if not d["resuelta"]:
             _resolver(ctx, d, enviada, casa)
     with transaccion(con):
-        usadas: set[int] = set()
-        for d in con.execute(pendientes, (outfit_id,)).fetchall():
-            marcar = ctx.ajustes.automarcar and d["propuesta_id"] is not None and d["propuesta_id"] not in usadas
-            if marcar:
-                usadas.add(d["propuesta_id"])
-            con.execute("UPDATE detecciones SET marcada = ? WHERE id = ?", (marcar, d["id"]))
+        # Cada prenda se lleva una vez: se queda en la detección donde más encaja y deja de ofrecerse en las demás
+        detecciones = con.execute(pendientes, (outfit_id,)).fetchall()
+        duena: dict[int, int] = {}
+        for d in sorted((d for d in detecciones if d["propuesta_id"]), key=lambda d: -(d["confianza"] or 0)):
+            duena.setdefault(d["propuesta_id"], d["id"])
+        for d in detecciones:
+            propuesta = d["propuesta_id"] if duena.get(d["propuesta_id"]) == d["id"] else None
+            ids = [i for i in json.loads(d["candidatas"]) if duena.get(i, d["id"]) == d["id"]]
+            con.execute("UPDATE detecciones SET propuesta_id = ?, candidatas = ?, marcada = ? WHERE id = ?",
+                        (propuesta, json.dumps(ids), bool(ctx.ajustes.automarcar and propuesta), d["id"]))
         con.execute("UPDATE outfits SET procesado = 1 WHERE id = ?", (outfit_id,))
 
 

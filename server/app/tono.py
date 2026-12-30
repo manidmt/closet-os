@@ -24,7 +24,10 @@ def distancia(a: str, b: str) -> float:
 
 
 def nombrar(hexa: str) -> str:
-    return min(TONOS, key=lambda n: distancia(hexa, TONOS[n]))
+    luz, a, b = _lab(_rgb(hexa))[0]
+    # En lo muy oscuro manda el brillo y un marino acaba llamándose negro: si tira a azul, solo compite con azules
+    azulado = luz < 22 and b < -3.5 and abs(a) < -b
+    return min((n for n in TONOS if not azulado or n.startswith("azul")), key=lambda n: distancia(hexa, TONOS[n]))
 
 
 def _centro(px: np.ndarray, caja: Caja | None, parte: float = 0.4) -> np.ndarray:

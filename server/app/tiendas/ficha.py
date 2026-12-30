@@ -43,7 +43,7 @@ def clase_zara(url: str) -> Clase:
 
 
 def color_zara(url: str) -> str | None:
-    m = re.search(r"/\d{8}(\d{3})-[a-z]\d*\.jpg", url)
+    m = re.search(r"/\d{8}(\d{3})-[a-zA-Z]\d*\.jpg", url)
     return m and m[1]
 
 
@@ -59,7 +59,7 @@ def fotos_inditex(marca: str, urls: list[str], color: str | None) -> tuple[str |
     """Fotos oficiales de un solo color, con la de la prenda en plano primero."""
     buenas = list(dict.fromkeys(u for u in urls if u.startswith(f"https://{INDITEX[marca][1]}/") and color_zara(u)))
     if marca != "Zara":  # piden 4000 px, y la «-r» es la muestra de color del botón
-        buenas = sorted((re.sub(r"([?&]w=)\d{4}\b", r"\g<1>1500", u) for u in buenas if not re.search(r"-r\d*\.jpg", u)), key=lambda u: re.search(r"-[a-z]\d*\.jpg", u)[0])
+        buenas = sorted((re.sub(r"([?&]w=)\d{4}\b", r"\g<1>1500", u) for u in buenas if not re.search(r"-r\d*\.jpg", u)), key=lambda u: re.search(r"-[a-zA-Z]\d*\.jpg", u)[0])
     color = color or (color_zara(buenas[0]) if buenas else None)
     buenas = sorted((u for u in buenas if color_zara(u) == color), key=lambda u: clase_zara(u) != "plano")
     return color, [(u, clase_zara(u)) for u in buenas]

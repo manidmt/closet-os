@@ -288,3 +288,11 @@ def test_reenviar_una_foto_ya_analizada_no_crea_otra_prenda(ctx):
     pid = altas.desde_foto(ctx, f.id, "prenda").prenda.id
     vaciar(ctx)
     assert altas.desde_foto(ctx, f.id, "prenda").prenda.id == pid
+
+
+def test_la_lista_dice_si_la_foto_es_de_ia(ctx, jpg):
+    p = prendas.crear(ctx.con, {"nombre": "A"}, "usuario", estado="activa")
+    f = fotos.guardar(ctx.con, jpg, "plano", "ia", p.id)
+    assert prendas.buscar(ctx.con)[0].foto_procedencia is None
+    altas.elegir_foto(ctx.con, p.id, f.id)
+    assert prendas.buscar(ctx.con)[0].foto_procedencia == "ia"

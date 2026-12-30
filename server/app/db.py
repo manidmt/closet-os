@@ -19,8 +19,33 @@ def conectar(ruta: Path) -> sqlite3.Connection:
         with transaccion(con):
             if not con.execute("SELECT 1 FROM casas").fetchone():
                 con.executemany("INSERT INTO casas VALUES (?, ?, ?)", [(c, i, c == "Madrid") for i, c in enumerate(CASAS)])
-        con.execute("PRAGMA user_version = 1")
+        con.execute("PRAGMA user_version = 2")
+    elif con.execute("PRAGMA user_version").fetchone()[0] == 1:
+        _sin_reutilizar_numeros(con)
     return con
+
+
+def _sin_reutilizar_numeros(con: sqlite3.Connection) -> None:
+    """Versión 2: rehace fotos y outfits con AUTOINCREMENT, que SQLite no deja añadir a una tabla ya hecha."""
+    con.execute("PRAGMA foreign_keys = OFF")
+    try:
+        with transaccion(con):
+            if con.execute("PRAGMA user_version").fetchone()[0] != 1:  # la web y el trabajador arrancan a la vez
+                return
+            for tabla in ("fotos", "outfits"):
+                creacion = con.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", (tabla,)).fetchone()["sql"]
+                indices = [f["sql"] for f in con.execute("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL", (tabla,))]
+                con.execute(creacion.replace(tabla, f"{tabla}_nueva", 1).replace("INTEGER PRIMARY KEY", "INTEGER PRIMARY KEY AUTOINCREMENT", 1))
+                con.execute(f"INSERT INTO {tabla}_nueva SELECT * FROM {tabla}")
+                con.execute(f"DROP TABLE {tabla}")
+                con.execute(f"ALTER TABLE {tabla}_nueva RENAME TO {tabla}")
+                for sql in indices:
+                    con.execute(sql)
+            if con.execute("PRAGMA foreign_key_check").fetchone():
+                raise RuntimeError("La migración dejaría datos sueltos; no se ha cambiado nada")
+            con.execute("PRAGMA user_version = 2")
+    finally:
+        con.execute("PRAGMA foreign_keys = ON")
 
 
 @contextmanager

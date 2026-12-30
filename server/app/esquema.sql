@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS prendas (
 );
 CREATE INDEX IF NOT EXISTS prendas_ref ON prendas(marca, referencia);
 CREATE TABLE IF NOT EXISTS fotos (
-  id INTEGER PRIMARY KEY,
+  id INTEGER PRIMARY KEY AUTOINCREMENT, -- un número borrado no vuelve: el móvil guarda las fotos por número
   prenda_id INTEGER REFERENCES prendas(id) ON DELETE CASCADE,
   clase TEXT NOT NULL, procedencia TEXT NOT NULL, fichero TEXT NOT NULL,
   clave TEXT UNIQUE,
@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS fotos (
 );
 CREATE INDEX IF NOT EXISTS fotos_prenda ON fotos(prenda_id);
 CREATE TABLE IF NOT EXISTS outfits (
-  id INTEGER PRIMARY KEY,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   fecha TEXT NOT NULL,
   estado TEXT NOT NULL CHECK (estado IN ('por_confirmar','puesto','planificado')),
   foto_id INTEGER UNIQUE REFERENCES fotos(id) ON DELETE SET NULL,

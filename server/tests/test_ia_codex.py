@@ -8,7 +8,7 @@ import pytest
 
 from app.ia.base import CupoAgotado, FalloIA, Vista
 from app.ia.codex import Codex
-from app.tiendas.ficha import Referencia
+from app.tiendas.ficha import Referencia, fotos_inditex
 
 VISTA = {"tipo": "pantalón", "tono": "caqui oscuro", "corte": "balloon", "largo": "normal", "tejido": "algodón", "grosor": "medio", "estampado": None,
          "logo": "ninguno", "formalidad": 2, "temporadas": ["otoño"], "visibilidad": "visible", "caja": [30, 40, 70, 95]}
@@ -148,6 +148,11 @@ def test_ficha_de_massimo_dutti(codex_falso):
     assert f.fotos == [(f"{base}/03701525211-o1/03701525211-o1.jpg?f=auto&w=1500", "puesta"), (f"{base}/03701525211-o6/03701525211-o6.jpg?f=auto&w=1500", "puesta")]
     assert "gris topo" in " ".join(codex_falso.args())
     assert codex_falso.ia.buscar_ficha(Referencia("Pull&Bear", "3701/525")) is None
+
+
+def test_fotos_del_correo_de_pull_and_bear_tambien_valen():
+    u = "https://static.pullandbear.net/assets/public/a/07232542401-C/07232542401-C.jpg?ts=1"
+    assert fotos_inditex("Pull&Bear", [u], None) == ("401", [(u, "puesta")])
 
 
 def test_ficha_de_el_corte_ingles_se_valida_por_las_fotos(codex_falso):

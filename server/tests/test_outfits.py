@@ -226,3 +226,22 @@ def test_borrar_un_dia_borra_su_foto_del_disco(ctx, dia):
     fotos.miniatura(foto, 320)
     outfits.borrar(ctx.con, dia.id)
     assert not foto.ruta.exists() and not list((foto.ruta.parent.parent / "derivadas").glob(foto.ruta.stem + "*"))
+
+
+def test_una_prenda_se_propone_solo_donde_mas_encaja(ctx, pantalon):
+    """Visto con una foto real: el jersey se proponía también para la camisa de debajo."""
+    ctx.ia.analisis["dia"] = Analisis([PANTALON, PANTALON])
+    ctx.ia.veredictos = [Veredicto(pantalon.id, None, 0.7, [pantalon.id]), Veredicto(pantalon.id, None, 0.95, [pantalon.id])]
+    o = outfits.recibir_foto(ctx.con, prenda_sobre_fondo("#4d4636"), "k", HOY)
+    vaciar(ctx)
+    una, otra = outfits.obtener(ctx.con, o.id).detecciones
+    assert (una.propuesta_id, una.marcada, una.candidatas) == (None, False, [])
+    assert (otra.propuesta_id, otra.marcada, otra.candidatas) == (pantalon.id, True, [pantalon.id])
+
+
+def test_repetir_la_foto_de_un_dia_borrado_no_reutiliza_numeros(ctx, jpg):
+    """El móvil guarda cada foto por su número y un reconocimiento a medias escribe en el suyo."""
+    a = outfits.recibir_foto(ctx.con, jpg, "k", HOY)
+    outfits.borrar(ctx.con, a.id)
+    b = outfits.recibir_foto(ctx.con, jpg, "k2", HOY)
+    assert b.id > a.id and b.foto_id > a.foto_id

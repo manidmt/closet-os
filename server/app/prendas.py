@@ -51,9 +51,10 @@ class Prenda:
     vieja_id: str | None = None
     usos: int = 0
     ultimo_uso: str | None = None
+    foto_procedencia: str | None = None  # «ia» obliga a marcarla
 
 
-_NO_EDITABLES = {"id", "estado", "origenes", "foto_id", "fotos_pendientes", "aviso", "vieja_id", "usos", "ultimo_uso"}
+_NO_EDITABLES = {"id", "estado", "origenes", "foto_id", "fotos_pendientes", "aviso", "vieja_id", "usos", "ultimo_uso", "foto_procedencia"}
 EDITABLES = [f.name for f in fields(Prenda) if f.name not in _NO_EDITABLES]
 _TEXTOS = set(EDITABLES) - {*LISTAS, "precio", "formalidad"}
 _JSON = (*LISTAS, "origenes", "fotos_pendientes")
@@ -63,7 +64,8 @@ SELECT p.*, p.usos_previos + (
     SELECT COUNT(DISTINCT o.fecha) FROM outfit_prendas op JOIN outfits o ON o.id = op.outfit_id
     WHERE op.prenda_id = p.id AND o.estado = 'puesto') AS usos,
   (SELECT MAX(o.fecha) FROM outfit_prendas op JOIN outfits o ON o.id = op.outfit_id
-    WHERE op.prenda_id = p.id AND o.estado = 'puesto') AS ultimo_uso
+    WHERE op.prenda_id = p.id AND o.estado = 'puesto') AS ultimo_uso,
+  (SELECT f.procedencia FROM fotos f WHERE f.id = p.foto_id) AS foto_procedencia
 FROM prendas p
 """
 

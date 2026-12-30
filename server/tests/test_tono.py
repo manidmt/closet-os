@@ -43,3 +43,12 @@ def test_puesta_mide_el_centro_de_la_caja(tmp_path):
     ("#252525", "negro"), ("#272022", "marrón casi negro")])   # medidos en fotos reales de Mango
 def test_nombra_tonos_cercanos(hex, nombre):
     assert nombrar(hex) == nombre
+
+
+def test_un_azul_casi_negro_no_se_llama_negro():
+    # Medidos en las fotos de Mango del color 56 (marino) y en un negro de verdad
+    assert nombrar("#14151c").startswith("azul")
+    assert nombrar("#2e2d35").startswith("azul")
+    assert nombrar("#1c1b1d") == "negro"
+    assert nombrar("#38383a") == "negro lavado"
+    assert nombrar("#404347") == "antracita"
