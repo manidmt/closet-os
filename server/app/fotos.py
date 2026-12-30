@@ -1,0 +1,132 @@
+"""Fotos en disco: original intacta, miniaturas y versión reducida para enviar a la IA."""
+import hashlib
+import io
+import sqlite3
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+import cv2
+import numpy as np
+import pillow_heif
+from PIL import Image, ImageDraw, ImageOps
+
+from .db import carpeta
+
+pillow_heif.register_heif_opener()
+cv2.utils.logging.setLogLevel(cv2.utils.logging.LOG_LEVEL_ERROR)
+
+Clase = Literal["plano", "puesta", "tejido", "etiqueta", "dia"]
+Procedencia = Literal["tienda", "mia", "ia"]
+Caja = tuple[float, float, float, float]  # izquierda, arriba, derecha, abajo, en 0-100
+LADO_IA = 1536
+MARGEN = 2
+_YUNET = str(Path(__file__).parent / "modelos" / "face_detection_yunet_2023mar.onnx")
+_EXTENSION = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp", "HEIF": ".heic", "GIF": ".gif", "MPO": ".jpg"}
+
+
+@dataclass
+class Foto:
+    id: int
+    prenda_id: int | None
+    clase: str
+    procedencia: str
+    ruta: Path
+
+
+def _foto(con, fila: sqlite3.Row) -> Foto:
+    return Foto(fila["id"], fila["prenda_id"], fila["clase"], fila["procedencia"], carpeta(con) / "fotos" / fila["fichero"])
+
+
+def obtener(con, foto_id: int) -> Foto:
+    fila = con.execute("SELECT * FROM fotos WHERE id = ?", (foto_id,)).fetchone()
+    if not fila:
+        raise LookupError(f"No existe la foto {foto_id}")
+    return _foto(con, fila)
+
+
+def de_prenda(con, prenda_id: int) -> list[Foto]:
+    return [_foto(con, f) for f in con.execute("SELECT * FROM fotos WHERE prenda_id = ? ORDER BY id", (prenda_id,))]
+
+
+def abrir(ruta: Path) -> Image.Image:
+    """Imagen derecha y en RGB, con las transparencias sobre blanco."""
+    im = ImageOps.exif_transpose(Image.open(ruta))
+    if im.mode in ("RGBA", "LA", "P"):
+        im = im.convert("RGBA")
+        fondo = Image.new("RGBA", im.size, "white")
+        im = Image.alpha_composite(fondo, im)
+    im = im.convert("RGB")
+    im.getexif().clear()
+    im.info.clear()
+    return im
+
+
+def guardar(con, contenido: bytes, clase: Clase, procedencia: Procedencia, prenda_id: int | None = None, clave: str | None = None) -> Foto:
+    if clave and (fila := con.execute("SELECT * FROM fotos WHERE clave = ?", (clave,)).fetchone()):
+        return _foto(con, fila)
+    try:
+        with Image.open(io.BytesIO(contenido)) as im:
+            extension = _EXTENSION[im.format]
+            im.verify()
+    except Exception as e:
+        raise ValueError("El fichero no es una imagen que se pueda leer") from e
+    fichero = hashlib.sha256(contenido).hexdigest()[:32] + extension
+    destino = carpeta(con) / "fotos" / fichero
+    if not destino.exists():
+        destino.parent.mkdir(exist_ok=True)
+        provisional = destino.with_suffix(".tmp")
+        provisional.write_bytes(contenido)
+        provisional.replace(destino)
+    con.execute("INSERT INTO fotos (prenda_id, clase, procedencia, fichero, clave) VALUES (?, ?, ?, ?, ?) ON CONFLICT(clave) DO NOTHING",
+                (prenda_id, clase, procedencia, fichero, clave))
+    donde, valor = ("clave = ?", clave) if clave else ("id = last_insert_rowid()", None)
+    return _foto(con, con.execute(f"SELECT * FROM fotos WHERE {donde}", (valor,) if clave else ()).fetchone())
+
+
+def recortar(con, foto_id: int, caja: Caja, prenda_id: int | None, procedencia: Procedencia | None = None, clave: str | None = None) -> Foto:
+    origen = obtener(con, foto_id)
+    im = abrir(origen.ruta)
+    izq, arr, der, aba = (min(100, max(0, v + d)) for v, d in zip(caja, (-MARGEN, -MARGEN, MARGEN, MARGEN)))
+    if der - izq < 1 or aba - arr < 1:
+        izq, arr, der, aba = 0, 0, 100, 100
+    w, h = im.size
+    b = io.BytesIO()
+    im.crop((round(izq * w / 100), round(arr * h / 100), round(der * w / 100), round(aba * h / 100))).save(b, "JPEG", quality=92)
+    return guardar(con, b.getvalue(), "puesta", procedencia or origen.procedencia, prenda_id, clave)
+
+
+def _derivada(foto: Foto, nombre: str, hacer) -> Path:
+    destino = foto.ruta.parent.parent / "derivadas" / f"{foto.ruta.stem}-{nombre}"
+    if not destino.exists():
+        destino.parent.mkdir(exist_ok=True)
+        provisional = destino.with_name("tmp-" + destino.name)
+        hacer(abrir(foto.ruta), provisional)
+        provisional.replace(destino)
+    return destino
+
+
+def miniatura(foto: Foto, ancho: Literal[320, 960]) -> Path:
+    def hacer(im: Image.Image, destino: Path) -> None:
+        im.thumbnail((ancho, 100_000))
+        im.save(destino, "WEBP", quality=82)
+
+    return _derivada(foto, f"{ancho}.webp", hacer)
+
+
+def _caras(im: Image.Image) -> list[tuple[int, int, int, int]]:
+    detector = cv2.FaceDetectorYN.create(_YUNET, "", im.size, 0.6)
+    _, caras = detector.detect(cv2.cvtColor(np.asarray(im), cv2.COLOR_RGB2BGR))
+    return [] if caras is None else [tuple(int(v) for v in c[:4]) for c in caras]
+
+
+def para_ia(foto: Foto, tapar_cara: bool) -> Path:
+    def hacer(im: Image.Image, destino: Path) -> None:
+        im.thumbnail((LADO_IA, LADO_IA), Image.LANCZOS)
+        if tapar_cara:
+            dibujo = ImageDraw.Draw(im)
+            for x, y, w, h in _caras(im):
+                dibujo.rectangle((x - w * 0.1, y - h * 0.1, x + w * 1.1, y + h * 1.05), fill="#808080")
+        im.save(destino, "JPEG", quality=88)
+
+    return _derivada(foto, f"ia{'-sincara' if tapar_cara else ''}.jpg", hacer)

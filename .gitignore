@@ -1,3 +1,10 @@
 # Fotos de tiendas y pruebas: solo en local
 docs/pruebas/
 .env*
+data/
+.superpowers/
+__pycache__/
+.venv/
+.pytest_cache/
+node_modules/
+web/dist/
