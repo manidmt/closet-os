@@ -5,13 +5,13 @@ import { encolarFoto, vaciarCola } from "../subidas";
 type Modo = "etiqueta" | "prenda" | "captura";
 const NOMBRES: Record<Modo, string> = { etiqueta: "Foto de la etiqueta", prenda: "Foto de la prenda", captura: "Captura de la tienda" };
 
-export function SubirFoto({ prendaId, alSubir, modos = ["etiqueta", "prenda", "captura"] }: { prendaId?: number; alSubir: (r: ResultadoAlta) => void; modos?: Modo[] }) {
+export function SubirFoto({ prendaId, alSubir, modos = ["etiqueta", "prenda", "captura"], destino = "alta" }: { prendaId?: number; destino?: "alta" | "compra"; alSubir: (r: ResultadoAlta) => void; modos?: Modo[] }) {
   const [estado, setEstado] = useState<string | null>(null);
   async function subir(foto: File | undefined, modo: Modo) {
     if (!foto) return;
     setEstado("Enviando la foto…");
     try {
-      const clave = await encolarFoto(foto, "alta", { modo, ...(prendaId ? { prenda_id: String(prendaId) } : {}) });
+      const clave = await encolarFoto(foto, destino, { modo, ...(prendaId ? { prenda_id: String(prendaId) } : {}) });
       const cola = await vaciarCola();
       const r = cola.hechas[clave] as ResultadoAlta | undefined;
       setEstado(r ? null : cola.rechazos[clave] ?? "Guardada en este dispositivo. Se enviará al volver a entrar o recuperar la conexión.");

@@ -28,6 +28,10 @@ export function Alta() {
     mutationFn: ({ peticion, forzar }: { peticion: Peticion; forzar: boolean }) => pedir<ResultadoAlta>("texto" in peticion && !("url" in peticion) ? "/api/altas" : "/api/altas/pagina", { json: { ...peticion, forzar } }),
     onSuccess: (r) => { if (r.prenda) abrirBorrador(r); },
   });
+  const mirar = useMutation({
+    mutationFn: (p: PaginaCruda) => pedir<ResultadoAlta>("/api/compras/pagina", { json: p }),
+    onSuccess: async (r) => { await refrescar(); const p = r.prenda ?? r.ya_existe[0]; if (p) void ir(r.prenda || p.estado === "deseada" ? { to: "/compras", search: { prenda: p.id }, hash: "" } : { to: "/prenda/$id", params: { id: String(p.id) }, hash: "" }); },
+  });
   // Con la app ya abierta, pulsar otra vez el marcador solo cambia el fragmento
   useEffect(() => {
     const mirar = () => { const p = descodificar(location.hash); if (p) { alta.reset(); setPagina(p); } };
@@ -57,6 +61,7 @@ export function Alta() {
           <div className="flex items-start gap-4">{pagina.imagenes[0] && <img src={pagina.imagenes[0]} alt="" referrerPolicy="no-referrer" className="fundida h-[200px] w-[140px] object-contain" />}
             <div className="min-w-0"><h2 className="break-words">{nombreDe(pagina)}</h2><p className="dato">{new URL(pagina.url).hostname}</p></div></div>
           <button className="boton" disabled={alta.isPending} onClick={() => enviar(pagina)}>Guardar</button>
+          <button className="sec self-center" disabled={mirar.isPending} onClick={() => mirar.mutate(pagina)}>Aún no la tengo: ¿me la compro?</button>
           <button className="self-center p-2" onClick={() => { setPagina(null); history.replaceState(history.state, "", "/alta"); }}>Cancelar</button>
         </section>
       ) : (
@@ -65,11 +70,12 @@ export function Alta() {
           <p className="dato">Referencia de Zara, Mango o El Corte Inglés, «Pull&Bear 7232/542», o enlace de cualquier tienda</p>
           <button className="boton" disabled={!texto.trim() || alta.isPending}>{alta.isPending ? "Buscando…" : "Buscar"}</button>
         </form>)}
-      <Aviso error={alta.error} />
-      {!!r?.ya_existe.length && <section className="linea"><h2>Ya la tienes</h2><Rejilla prendas={r.ya_existe} /><button className="sec self-start" disabled={alta.isPending} onClick={() => alta.variables && enviar(alta.variables.peticion, true)}>Añadir otra igual</button></section>}
+      <Aviso error={alta.error ?? mirar.error} />
+      {!!r?.ya_existe.length && <section className="linea"><h2>{r.ya_existe.every((p) => p.estado === "deseada") ? "La tenías entre las deseadas" : "Ya la tienes"}</h2><Rejilla prendas={r.ya_existe} /><button className="sec self-start" disabled={alta.isPending} onClick={() => alta.variables && enviar(alta.variables.peticion, true)}>Añadir otra igual</button></section>}
       {!!r?.colores.length && <section className="linea"><h2>¿De qué color es la tuya?</h2><div className="grid grid-cols-3 gap-2 lg:grid-cols-6">{r.colores.map(([codigo, foto]) => (
         <button key={codigo} className="opcion" disabled={alta.isPending} onClick={() => { const v = alta.variables!.peticion; if ("texto" in v && !("url" in v)) enviar({ texto: `${v.texto.trim()}-${codigo}` }); }}><img src={foto} alt="" className="fundida mx-auto mb-1 h-28 object-contain" />Color {codigo}</button>))}</div></section>}
       <section className="linea"><h2>¿No tienes la referencia?</h2><SubirFoto alSubir={abrirBorrador} /></section>
+      <section className="linea"><h2>¿Aún no la has comprado?</h2><p className="max-w-xl text-suave">Mira antes si te hace falta y con qué te la pondrías.</p><Link to="/compras" search={{}} className="sec self-start">¿Me lo compro?</Link></section>
       <section className="linea hidden lg:flex"><h2>Desde la web de una tienda</h2><p className="max-w-xl text-suave">Arrastra este botón a la barra de marcadores. Con una prenda abierta en cualquier tienda, púlsalo y llegará aquí.</p><Marcador /></section>
     </main>);
 }

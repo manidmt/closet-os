@@ -1,8 +1,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { pedir, urlFoto, type PrendaVieja } from "../api";
-import { usePrenda, useRefrescar } from "../datos";
-import { bajarFotosDeTienda, haFallado } from "../fotosTienda";
+import { usePrenda, useRefrescar, useTraerFotos } from "../datos";
 import { CompararFotos } from "./CompararFotos";
 import { EditorPrenda } from "./EditorPrenda";
 import { FotosPorCopiar, PegarFoto } from "./PegarFoto";
@@ -15,18 +15,10 @@ export function Borrador({ id, alGuardar }: { id: number; alGuardar: () => void 
   const refrescar = useRefrescar();
   const [vieja, setVieja] = useState<string | null>(null);
   const [editando, setEditando] = useState(false);
-  const [fallo, setFallo] = useState(false);
+  const fallo = useTraerFotos(p);
   const [seVe, setSeVe] = useState(false);
   const esperando = p?.siguiente === "esperar";
   const { data: viejas } = useQuery({ queryKey: ["equivalentes", id, p?.nombre, p?.tono, p?.papel], enabled: !!p && !esperando && !p.vieja_id, queryFn: () => pedir<PrendaVieja[]>(`/api/prendas/${id}/equivalentes`) });
-
-  useEffect(() => {
-    if (p?.siguiente !== "bajar_fotos") return;
-    if (haFallado(p)) return setFallo(true);
-    let vivo = true;
-    bajarFotosDeTienda(p).catch(() => 0).then(async (n) => { if (!vivo) return; if (n) await refrescar(); if (haFallado(p)) setFallo(true); });
-    return () => { vivo = false; };
-  }, [p?.siguiente, p?.fotos_pendientes.length]);
 
   const guardar = useMutation({
     mutationFn: async () => {
@@ -36,6 +28,9 @@ export function Borrador({ id, alGuardar }: { id: number; alGuardar: () => void 
     onSuccess: async () => { await refrescar(); alGuardar(); },
   });
   const quitar = useMutation({ mutationFn: () => pedir(`/api/prendas/${id}`, { method: "PATCH", json: { estado: "archivada" } }), onSuccess: async () => { await refrescar(); alGuardar(); } });
+
+  const ir = useNavigate();
+  const desear = useMutation({ mutationFn: () => pedir(`/api/compras/${id}/desear`, { method: "POST" }), onSuccess: async () => { await refrescar(); void ir({ to: "/compras", search: { prenda: id } }); } });
 
   if (!p) return error ? <Aviso error={error} /> : <Cargando />;
   if (editando) return <EditorPrenda prenda={p} cerrar={() => setEditando(false)} />;
@@ -65,8 +60,9 @@ export function Borrador({ id, alGuardar }: { id: number; alGuardar: () => void 
         {!!viejas?.length && <section className="linea"><h2>¿Es alguna de tu lista antigua?</h2><div className="flex flex-wrap gap-2.5">
           {viejas.map((v) => <button key={v.id} className="sec" aria-pressed={vieja === v.id} onClick={() => setVieja(v.id)}>{v.nombre}, {v.usos} {v.usos === 1 ? "uso" : "usos"}</button>)}
           <button className="sec" aria-pressed={vieja === null} onClick={() => setVieja(null)}>Ninguna</button></div></section>}
-        <Aviso error={guardar.error ?? quitar.error} />
+        <Aviso error={guardar.error ?? quitar.error ?? desear.error} />
         <button className="boton" disabled={guardar.isPending} onClick={() => guardar.mutate()}>Guardar en el armario</button>
+        <button className="self-center p-2 underline" disabled={desear.isPending} onClick={() => desear.mutate()}>Aún no la tengo: ¿me la compro?</button>
         <button className="self-center p-2 text-suave" disabled={quitar.isPending} onClick={() => quitar.mutate()}>Descartar</button>
       </div>
     </div>);

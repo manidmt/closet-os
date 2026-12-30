@@ -68,6 +68,7 @@ function Probar({ prendas, mapa, casa }: { prendas: Prenda[]; mapa: Mapa; casa: 
   const apuntar = useMutation({ mutationFn: () => pedir<Outfit>("/api/dias", { json: { prendas: ids } }), onSuccess: refrescar });
 
   if (faltan.length) return <p>Para combinar te falta tener en {casa} {faltan.join(" y ")}. <Link to="/alta" search={{}} className="underline">Añadir ropa</Link></p>;
+  const sinComprar = ids.map((i) => mapa.get(i)!).find((x) => x.estado === "deseada");
   const deHoy = mirada?.puesto === hoy();
   const gusta = mirada?.valor === "gusta";
   const grave = mirada?.avisos.some((a) => a.grave);
@@ -92,7 +93,8 @@ function Probar({ prendas, mapa, casa }: { prendas: Prenda[]; mapa: Mapa; casa: 
             {mirada?.puesto && !deHoy && <p className="dato mt-1">Te lo pusiste el {diaCorto(mirada.puesto)}</p>}
           </div>
           <div className="flex flex-wrap gap-2">
-            <button className="sec" disabled={apuntar.isPending || deHoy || girando} onClick={() => apuntar.mutate()}>{deHoy ? "Apuntado para hoy" : "Me lo pongo hoy"}</button>
+            {sinComprar ? <Link to="/compras" search={{ prenda: sinComprar.id }} className="sec">Aún no la tienes: ¿te la compras?</Link>
+              : <button className="sec" disabled={apuntar.isPending || deHoy || girando} onClick={() => apuntar.mutate()}>{deHoy ? "Apuntado para hoy" : "Me lo pongo hoy"}</button>}
             <button className="sec" aria-pressed={gusta} disabled={votar.isPending || girando} onClick={() => votar.mutate(gusta ? null : "gusta")}>Me gusta</button>
             <button className="sec" disabled={votar.isPending || girando} onClick={() => votar.mutate("no")}>No me convence</button>
           </div>

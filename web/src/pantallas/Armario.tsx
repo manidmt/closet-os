@@ -12,6 +12,7 @@ export function Armario() {
   return (
     <main className="pantalla">
       <Cabecera titulo="Armario">{data && <span className="dato">{data.length === 1 ? "1 prenda" : `${data.length} prendas`}</span>}</Cabecera>
+      <Link to="/compras" search={{ ver: "falta" }} className="-mt-3 self-start py-1 underline">Qué me falta y qué me compro</Link>
       <Filtros filtros={filtros} cambiar={(f) => void ir({ to: "/armario", search: { ...f }, replace: true })} />
       <Aviso error={error} />
       {isPending && !error && <Cargando />}

@@ -1,5 +1,6 @@
 /** Un outfit como dibujo: qué prenda va en cada sitio y cómo se coloca. */
 import { urlRecorte, type Papel, type Prenda } from "../api";
+import { Silueta } from "./Silueta";
 
 export type Zona = Exclude<Papel, "accesorio">;
 export type Puesto = Record<Zona, number | null>;
@@ -26,6 +27,7 @@ export function Conjunto({ ids, mapa }: { ids: number[]; mapa: Mapa }) {
     : { capa: "", arriba: "left-0 top-0 h-[54%] w-[66%]", abajo: "right-0 bottom-0 h-[64%] w-[46%]", calzado: "left-[4%] bottom-[4%] h-[26%] w-[44%]" };
   return <span className="relative block aspect-[4/5] w-full">{(["abajo", "arriba", "capa", "calzado"] as Zona[]).map((z) => {
     const x = p[z] !== null && mapa.get(p[z]);
-    return x && x.foto_outfit_id ? <img key={z} src={urlRecorte(x.foto_outfit_id)} alt={x.nombre ?? ""} loading="lazy" className={`recortada absolute object-contain ${sitios[z]}`} /> : null;
+    if (!x) return null;
+    return x.foto_outfit_id ? <img key={z} src={urlRecorte(x.foto_outfit_id)} alt={x.nombre ?? ""} loading="lazy" className={`recortada absolute object-contain ${sitios[z]}`} /> : <Silueta key={z} p={x} className={`absolute ${sitios[z]}`} />;
   })}</span>;
 }

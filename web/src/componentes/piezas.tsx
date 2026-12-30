@@ -28,6 +28,7 @@ export function Tarjeta({ p }: { p: Prenda }) {
   </>;
   return p.estado === "borrador"
     ? <Link to="/alta" search={{ prenda: p.id }} className="block">{contenido}</Link>
+    : p.estado === "deseada" ? <Link to="/compras" search={{ prenda: p.id }} className="block">{contenido}</Link>
     : <Link to="/prenda/$id" params={{ id: String(p.id) }} className="block">{contenido}</Link>;
 }
 

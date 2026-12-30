@@ -43,6 +43,7 @@ export function Prenda() {
             <div className="flex max-w-xl flex-col gap-[18px]">
               <div><h1>{p.nombre ?? "Sin nombre"}</h1><p className="dato mt-1.5">{[p.marca, [p.referencia, p.codigo_color].filter(Boolean).join("/")].filter(Boolean).join(" ")}{p.enlace && <> · <a className="underline" href={p.enlace} target="_blank" rel="noreferrer">Ver en la tienda</a></>}</p></div>
               {p.estado !== "activa" && <p className="font-semibold text-duda">{{ borrador: "Es un borrador", deseada: "La quieres, no la tienes", archivada: "Ya no la tienes" }[p.estado]}</p>}
+              {p.estado === "deseada" && <Link to="/compras" search={{ prenda: p.id }} className="sec self-start">¿Me la compro?</Link>}
               <Ficha p={p} />
               {p.estado === "activa" && p.papel && p.papel !== "accesorio" && <Link to="/outfits" search={{ p: String(p.id) }} className="sec self-start">Buscarle combinación</Link>}
               <CompararFotos prenda={p} />
