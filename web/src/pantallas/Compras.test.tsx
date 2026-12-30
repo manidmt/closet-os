@@ -55,10 +55,10 @@ test("si falla la tienda se dice y se puede reintentar", async () => {
 });
 
 test("un «no» enseña las casi iguales, con su nombre y en qué cambian", async () => {
-  servidor({ "GET /api/prendas": ROPA, "GET /api/prendas/9": detalle(9, { ...CHINO, papel: "arriba" }), "GET /api/compras/9": veredicto({ valor: "no", titulo: "No te hace falta", parecidas: [{ id: 1, casi_igual: true, diferencias: ["es de corte recto"] }], no_pega: [{ id: 3, motivo: "Mismo color" }] }) });
+  servidor({ "GET /api/prendas": ROPA, "GET /api/prendas/9": detalle(9, { ...CHINO, papel: "arriba" }), "GET /api/compras/9": veredicto({ valor: "no", titulo: "No te hace falta", parecidas: [{ id: 1, casi_igual: true, diferencias: ["corte recto"] }], no_pega: [{ id: 3, motivo: "Mismo color" }] }) });
   abrir("/compras?prenda=9");
   const casi = within((await screen.findByText("Lo que ya tienes casi igual")).closest("section")!);
-  expect(casi.getByRole("link")).toHaveTextContent("Jersey grisCasi igual. La tuya es de corte recto");
+  expect(casi.getByRole("link")).toHaveTextContent("Jersey grisCasi igual. La tuya: corte recto");
   expect(screen.getByText("Con qué no, y por qué")).toBeVisible();
 });
 

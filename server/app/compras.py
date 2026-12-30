@@ -219,15 +219,15 @@ def _diferencias(p: Prenda, otra: Prenda) -> list[str]:
     """En qué cambia la que ya tiene."""
     r = []
     if p.tipo != otra.tipo and otra.tipo:
-        r.append(f"es {otra.tipo}")
+        r.append(otra.tipo)
     if p.tono_hex and otra.tono_hex and distancia(p.tono_hex, otra.tono_hex) >= CASI_IGUAL and otra.tono:
-        r.append(f"es {otra.tono}")
+        r.append(otra.tono)
     if p.corte and otra.corte and p.corte != otra.corte:
-        r.append(f"es de corte {otra.corte}")
+        r.append(f"corte {otra.corte}")
     if p.tejido and otra.tejido and p.tejido != otra.tejido:
-        r.append(f"de {otra.tejido}")
+        r.append(otra.tejido)
     if _con_dibujo(p) != _con_dibujo(otra):
-        r.append("lleva dibujo o texto" if _con_dibujo(otra) else "es lisa")
+        r.append("con dibujo o texto" if _con_dibujo(otra) else "sin dibujo")
     return r
 
 
