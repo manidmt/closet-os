@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from app import outfits, resumen
+from app import outfits, resumen, tiempo
 from app.prendas import crear
 from app.vocabulario import TONOS
 
@@ -110,12 +110,14 @@ def test_ano_elegido_y_doce_meses(con):
     assert (r.usadas, r.total) == (0, 1)  # la que ya no está no infla lo usado del armario de hoy
 
 
-def test_un_solo_ano_no_ofrece_elegir(con):
+def test_un_solo_ano_no_ofrece_elegir(con, monkeypatch):
+    monkeypatch.setattr(tiempo, "hoy", lambda: date(2027, 1, 2))
     dias(con, 5, mia(con, "jersey"), hasta=date(2027, 1, 2))
     assert resumen.calcular(con, date(2027, 1, 2)).anios == [] and resumen.calcular(con, date(2027, 1, 2)).dias == 5
 
 
-def test_no_cuenta_el_futuro(con):
+def test_no_cuenta_el_futuro(con, monkeypatch):
+    monkeypatch.setattr(tiempo, "hoy", lambda: HOY + timedelta(days=3))
     poner(con, HOY + timedelta(days=3), mia(con, "jersey"))
     assert resumen.calcular(con, HOY).dias == 0
 

@@ -185,3 +185,8 @@ def test_cuantos_outfits_salen_cuenta_solo_lo_que_pega(con, ropa):
     assert vestir.cuantos(todas) == len(pega) > 0
     v = vestir.versatilidad(todas)
     assert v[ropa["corto"]] < v[ropa["vaquero"]] <= 1
+
+
+def test_un_cortavientos_no_abriga_como_una_cazadora(con):
+    crear = lambda nombre: prendas.crear(con, {"nombre": nombre, "tipo": "cazadora", "grosor": "medio", "casa": "Madrid"}, "usuario", estado="activa")
+    assert vestir.abrigo(crear("Cortavientos")) < 2 < vestir.abrigo(crear("Cazadora vaquera"))

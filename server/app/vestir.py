@@ -80,6 +80,11 @@ def hace_falta(sensacion: float) -> float:
     return min(9.5, 2 + max(0, 22 - sensacion) * 0.4)
 
 
+def abrigo_de_noche(minima: int | None) -> float:
+    """El que hay que llevar encima para la mínima, por suave que sea el mediodía: una cazadora con 5° y uno gordo si hiela."""
+    return 0 if minima is None or minima > 5 else 3 if minima > 0 else 4
+
+
 def _estaciones(d: Dia, sensacion: float) -> set[str]:
     if d.tiempo and (sensacion <= 11 or sensacion >= 24):
         return _VALE["invierno" if sensacion <= 11 else "verano"]
@@ -162,6 +167,7 @@ class _Contexto:
         self.sensacion = d.tiempo.sensacion if d.tiempo else TIPICA[d.fecha.month - 1]
         self.llueve = bool(d.tiempo and d.tiempo.llueve)
         self.moja = bool(d.tiempo and d.tiempo.puede_mojar)
+        self.de_noche = abrigo_de_noche(d.tiempo.minima if d.tiempo else None)
         self.vale = _estaciones(d, self.sensacion)
         self.usos: dict[int, list[int]] = defaultdict(list)
         self.outfits: dict[frozenset[int], int] = {}
@@ -199,6 +205,7 @@ class _Contexto:
         sobra = self._abrigo_de_mas(prendas)
         coste = max(0, sobra - 0.5) + 1.5 * max(0, -sobra)
         coste += sum(COSTE_PEGA[p] for p in self._pegas_juntas(prendas, sobra) if p in COSTE_PEGA)
+        coste += 3 * max(0, self.de_noche - max((abrigo(p) for p in prendas if p.papel == "capa"), default=0))
         hace = self.outfits.get(_base((p.id for p in prendas), self.d))
         coste += 0 if hace is None else 40 if hace < CERCA else 4 if hace < 3 * CERCA else 0
         sin_capa = clave_de(p.id for p in prendas if p.papel != "capa")
