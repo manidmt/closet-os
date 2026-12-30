@@ -47,6 +47,10 @@ class DiaTiempo:
         """Lluvia que cambia lo que uno se pone, no cuatro gotas."""
         return self.mm >= 1 if self.prob is None else self.mm >= 0.5 and self.prob >= 40
 
+    @property
+    def puede_mojar(self) -> bool:
+        return self.llueve or self.cielo in ("lluvia", "nieve", "tormenta")
+
 
 @dataclass(frozen=True)
 class Prevision:
