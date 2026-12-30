@@ -53,6 +53,6 @@ def test_blanca_sobre_gris_con_sombra_al_lado():
 
 def test_la_sombra_puede_coger_un_poco_del_color_de_la_prenda():
     im = foto("#4e1c26", fondo=(228, 228, 228), sombra=False)
-    ImageDraw.Draw(im).rectangle((78, 120, 99, 440), fill="#c5c4c2")      # el reflejo del cuero la vuelve algo cálida
+    ImageDraw.Draw(im).rectangle((78, 120, 99, 440), fill="#c5c3c3")      # el reflejo del cuero la vuelve algo cálida
     r = recortar_fondo(im)
     assert abs(r.width - 200) < 10 and abs(r.height - 340) < 10
