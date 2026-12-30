@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: Archivo;
+  src: url("./fuentes/archivo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: Archivo, system-ui, sans-serif;
+  --color-fondo: #f0f0ef;
+  --color-tinta: #1c1d1f;
+  --color-suave: #636568;
+  --color-linea: #d9d9d6;
+  --color-hoja: #fbfbfa;
+  --color-si: #2f5d46;
+  --color-duda: #8a500e;
+}
+
+@layer base {
+  html { background: var(--color-fondo); color: var(--color-tinta); font-size: 16px; -webkit-text-size-adjust: 100%; }
+  body { font: 400 15px/1.4 var(--font-sans); min-height: 100dvh; }
+  h1 { font-size: 25px; line-height: 1.1; font-weight: 600; font-stretch: 108%; letter-spacing: -.01em; }
+  h2 { font-size: 15px; font-weight: 600; }
+  button, summary, select, label:has(input[type="file"]) { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .45; }
+  :focus-visible, label:focus-within:has(input[type="file"]) { outline: 2px solid var(--color-tinta); outline-offset: 2px; }
+  /* 16 px como mínimo: con menos, el iPhone amplía la página al escribir */
+  input, select, textarea { font-size: 16px; }
+}
+
+@layer components {
+  .dato { font-stretch: 80%; font-variant-numeric: tabular-nums; color: var(--color-suave); font-size: 14px; }
+  .boton { display: block; width: 100%; background: var(--color-tinta); color: #fff; text-align: center; padding: 15px; border-radius: 4px; font-weight: 600; }
+  .sec { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 13px; border: 1px solid var(--color-linea); border-radius: 4px; background: var(--color-hoja); font-size: 14px; }
+  .sec[aria-pressed="true"], .opcion[aria-pressed="true"] { border-color: var(--color-tinta); box-shadow: inset 0 0 0 1px var(--color-tinta); }
+  .opcion { border: 1px solid var(--color-linea); border-radius: 4px; background: var(--color-hoja); font-size: 13px; line-height: 1.2; padding: 8px 4px; text-align: center; }
+  .linea { border-top: 1px solid var(--color-linea); padding-top: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .campo { width: 100%; border: 0; border-bottom: 1px solid var(--color-tinta); background: none; padding: 8px 0; border-radius: 0; }
+  .campo::placeholder { color: var(--color-suave); }
+  .pantalla { flex: 1; min-width: 0; padding: 20px 18px 24px; display: flex; flex-direction: column; gap: 20px; }
+  /* El fondo de las fotos de tienda se funde con el de la página; el tono de la prenda queda igual */
+  .fundida { mix-blend-mode: multiply; filter: brightness(1.07); }
+  @media (min-width: 900px) { .pantalla { padding: 32px 40px; max-width: 1240px; } }
+}
