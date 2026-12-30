@@ -72,3 +72,13 @@ CREATE TABLE IF NOT EXISTS sugerencias (
   valor TEXT CHECK (valor IN ('gusta','no')),
   creada TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+-- Fotos de otra gente que se quieren copiar: ni días ni prendas. Se guarda lo que se vio; el parecido se calcula al mirar, con la ropa que haya
+CREATE TABLE IF NOT EXISTS looks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  foto_id INTEGER NOT NULL UNIQUE REFERENCES fotos(id),
+  enlace TEXT, titulo TEXT, personas INTEGER,
+  procesado INTEGER NOT NULL DEFAULT 0,
+  vistas TEXT NOT NULL DEFAULT '[]', -- cada pieza que se ve, con su tono medido
+  elegidas TEXT NOT NULL DEFAULT '{}', -- lo que ha cambiado el usuario: zona -> prenda, o null para no llevar nada
+  creado TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Query, Response, Up
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import altas, db, fotos, notion_viejo, outfits, prendas, sugerencias, trabajos
+from . import altas, api_looks, db, fotos, notion_viejo, outfits, prendas, sugerencias, trabajos
 from .config import Ajustes
 from .db import transaccion
 from .outfits import Decision
@@ -237,5 +237,7 @@ def crear_rutas(ajustes: Ajustes) -> APIRouter:
     def reintentar(ctx: Ctx, tid: int):
         trabajos.reintentar(ctx.con, tid)
         return Response(status_code=204)
+
+    r.include_router(api_looks.crear_rutas(Ctx, leer))
 
     return r

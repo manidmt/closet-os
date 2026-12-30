@@ -5,6 +5,7 @@ from pathlib import Path
 
 DATOS: dict = json.loads(Path(__file__).with_name("vocabulario.json").read_text())
 TIPOS: dict[str, str] = DATOS["tipos"]  # tipo -> papel
+AJENOS: dict[str, str] = DATOS["tipos_ajenos"]  # lo que puede llevar otra persona en una foto y no es para dar de alta
 PAPELES: list[str] = DATOS["papeles"]
 TONOS: dict[str, str] = DATOS["tonos"]
 OPCIONES: dict[str, list[str]] = {

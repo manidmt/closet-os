@@ -2,14 +2,16 @@ import asyncio
 import io
 import json
 from base64 import b64decode
+from datetime import date
 
 import pytest
 from PIL import Image
 
-from app import fotos, prendas
+from app import fotos, looks, prendas
+from app.ia.base import Analisis, Vista
 from app.mcp_server import crear_servidor
 
-from .conftest import hacer_jpg
+from .conftest import hacer_jpg, vaciar
 
 
 @pytest.fixture
@@ -29,8 +31,8 @@ def test_lista_exacta_de_herramientas(usar):
     lista = asyncio.run(usar.servidor.list_tools())
     lista = getattr(lista, "tools", lista)
     lectura = {t.name for t in lista if t.annotations and t.annotations.read_only_hint}
-    assert {t.name for t in lista} == {"buscar_prendas", "ver_prenda", "crear_prenda", "editar_prenda", "registrar_outfit", "historial", "estadisticas", "outfits_sugeridos", "proponer_outfit"}
-    assert lectura == {"buscar_prendas", "ver_prenda", "historial", "estadisticas", "outfits_sugeridos"}
+    assert {t.name for t in lista} == {"buscar_prendas", "ver_prenda", "crear_prenda", "editar_prenda", "registrar_outfit", "historial", "estadisticas", "outfits_sugeridos", "proponer_outfit", "looks_guardados", "copiar_look", "resumen_de_ropa"}
+    assert lectura == {"buscar_prendas", "ver_prenda", "historial", "estadisticas", "outfits_sugeridos", "looks_guardados", "resumen_de_ropa"}
 
 
 def test_buscar_devuelve_lo_justo(usar, ctx):
@@ -79,3 +81,17 @@ def test_estadisticas(usar, ctx):
     r = usar("estadisticas", sin_usar_desde="2026-12-01")[0]
     assert r["por_papel"] == {"arriba": 1, "abajo": 1} and r["por_casa"] == {"Pueblo": 1, "Madrid": 1}
     assert r["mas_usadas"][0]["nombre"] == "A" and [p["nombre"] for p in r["sin_usar"]] == ["B"]
+
+
+def test_looks_y_resumen(usar, ctx):
+    p = prendas.crear(ctx.con, {"nombre": "Polo", "tipo": "polo", "tono": "negro", "casa": "Madrid", "precio": 20}, "usuario", estado="activa")
+    ctx.ia.analisis["look"] = Analisis([Vista(tipo="polo", papel="arriba", tono="negro")], nombre="Polo negro", personas=1)
+    looks.recibir(ctx.con, hacer_jpg(), "k")
+    vaciar(ctx)
+    pieza = usar("looks_guardados")[0]["looks"][0]["piezas"][0]
+    assert (pieza["nombre"], pieza["parecido"], pieza["en_la_foto"]["tono"]) == ("Polo", "igual", "negro")
+    usar("registrar_outfit", fecha=date.today().isoformat(), prenda_ids=[p.id], confirmado=True)
+    r = usar("resumen_de_ropa")[0]
+    assert (r["dias"], r["coste"][0]["nombre"], r["coste"][0]["por_uso"], r["olvidadas"]) == (1, "Polo", 20, None)
+    with pytest.raises(Exception, match="https"):
+        usar("copiar_look", enlace="http://x.com/a.jpg")

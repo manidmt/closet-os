@@ -19,7 +19,7 @@ from .recorte import recortar_fondo
 pillow_heif.register_heif_opener()
 cv2.utils.logging.setLogLevel(cv2.utils.logging.LOG_LEVEL_ERROR)
 
-Clase = Literal["plano", "puesta", "tejido", "etiqueta", "dia"]
+Clase = Literal["plano", "puesta", "tejido", "etiqueta", "dia", "look"]
 Procedencia = Literal["tienda", "mia", "ia"]
 Caja = tuple[float, float, float, float]  # izquierda, arriba, derecha, abajo, en 0-100
 LADO_IA = 1536
