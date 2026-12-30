@@ -97,7 +97,8 @@ def _poner_prendas(con, outfit_id: int, ids: list[int]) -> None:
     if not ids:
         raise ValueError("No has elegido ninguna prenda")
     for pid in ids:
-        prendas.obtener(con, pid)
+        if (p := prendas.obtener(con, pid)).estado == "deseada":
+            raise ValueError(f"Todavía no tienes «{p.nombre or 'esa prenda'}»: cuando la compres, márcala como comprada")
     con.execute("DELETE FROM outfit_prendas WHERE outfit_id = ?", (outfit_id,))
     con.executemany("INSERT INTO outfit_prendas VALUES (?, ?, ?)", [(outfit_id, pid, i) for i, pid in enumerate(ids)])
 

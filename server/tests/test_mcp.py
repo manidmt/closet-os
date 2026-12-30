@@ -16,8 +16,8 @@ from .conftest import hacer_jpg
 def usar(ctx):
     servidor = crear_servidor(ctx.ajustes)
 
-    def llamar(nombre, **datos):
-        r = asyncio.run(servidor.call_tool(nombre, datos))
+    def llamar(herramienta, **datos):
+        r = asyncio.run(servidor.call_tool(herramienta, datos))
         partes = r.content if hasattr(r, "content") else r
         partes = partes[0] if isinstance(partes, tuple) else partes
         return [json.loads(p.text) if p.type == "text" else p for p in partes]
@@ -29,8 +29,9 @@ def test_lista_exacta_de_herramientas(usar):
     lista = asyncio.run(usar.servidor.list_tools())
     lista = getattr(lista, "tools", lista)
     lectura = {t.name for t in lista if t.annotations and t.annotations.read_only_hint}
-    assert {t.name for t in lista} == {"buscar_prendas", "ver_prenda", "crear_prenda", "editar_prenda", "registrar_outfit", "historial", "estadisticas", "outfits_sugeridos", "proponer_outfit"}
-    assert lectura == {"buscar_prendas", "ver_prenda", "historial", "estadisticas", "outfits_sugeridos"}
+    assert {t.name for t in lista} == {"buscar_prendas", "ver_prenda", "crear_prenda", "editar_prenda", "registrar_outfit", "historial", "estadisticas", "outfits_sugeridos", "proponer_outfit",
+                                       "me_lo_compro", "que_me_falta", "ver_estilo", "guardar_estilo"}
+    assert lectura == {"buscar_prendas", "ver_prenda", "historial", "estadisticas", "outfits_sugeridos", "que_me_falta", "ver_estilo"}
 
 
 def test_buscar_devuelve_lo_justo(usar, ctx):
@@ -79,3 +80,25 @@ def test_estadisticas(usar, ctx):
     r = usar("estadisticas", sin_usar_desde="2026-12-01")[0]
     assert r["por_papel"] == {"arriba": 1, "abajo": 1} and r["por_casa"] == {"Pueblo": 1, "Madrid": 1}
     assert r["mas_usadas"][0]["nombre"] == "A" and [p["nombre"] for p in r["sin_usar"]] == ["B"]
+
+
+def test_me_lo_compro_guarda_como_deseada_y_contesta(usar, ctx):
+    for nombre, tipo in (("Camiseta", "camiseta"), ("Botas", "botas"), ("Vaquero", "vaquero")):
+        prendas.crear(ctx.con, {"nombre": nombre, "tipo": tipo, "tono": "negro"}, "usuario", estado="activa")
+    r = usar("me_lo_compro", texto="4860/106/505")[0]
+    assert r["valor"] == "pendiente" and r["prenda"]["estado"] == "deseada"
+    prendas.actualizar(ctx.con, r["prenda"]["id"], {"tipo": "vaquero", "tono": "negro"}, "usuario")
+    r = usar("me_lo_compro", prenda_id=r["prenda"]["id"])[0]
+    assert r["valor"] == "no" and r["parecidas"][0]["nombre"] == "Vaquero"
+    assert usar("buscar_prendas")[0]["total"] == 3 and usar("estadisticas")[0]["total"] == 3
+    with pytest.raises(Exception, match="uno de los dos"):
+        usar("me_lo_compro")
+
+
+def test_que_me_falta_y_estilos(usar, ctx):
+    for nombre, tipo in (("Camiseta", "camiseta"), ("Jersey", "jersey"), ("Vaquero", "vaquero")):
+        prendas.crear(ctx.con, {"nombre": nombre, "tipo": tipo, "tono": "negro", "tejido": "lana"}, "usuario", estado="activa")
+    assert usar("que_me_falta")[0]["huecos"][0]["zona"] == "No tienes calzado."
+    e = usar("ver_estilo")[0]
+    assert e["pauta"]["propuesta"] is True and {x["nombre"] for x in e["tienes"]} == {"Camiseta", "Jersey", "Vaquero"} and e["falta"]
+    assert usar("guardar_estilo", nombre="Old money", texto="", si={"tipo": ["camiseta"]}, no={})[0]["propuesta"] is False

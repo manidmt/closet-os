@@ -72,3 +72,7 @@ CREATE TABLE IF NOT EXISTS sugerencias (
   valor TEXT CHECK (valor IN ('gusta','no')),
   creada TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS pautas (
+  nombre TEXT PRIMARY KEY, texto TEXT NOT NULL DEFAULT '',
+  reglas TEXT NOT NULL -- {"si": {"tono": [...], ...}, "no": {...}}
+);

@@ -118,7 +118,8 @@ def pensar(ctx: Contexto) -> None:
     mias = disponibles(con)
     if _falta(mias.values()):
         return
-    votadas = {v: [ids_de(f["clave"]) for f in con.execute("SELECT clave FROM sugerencias WHERE valor = ? ORDER BY creada DESC LIMIT 40", (v,))] for v in ("no", "gusta")}
+    ajenas = {p.id for p in buscar(con, estado="deseada")}  # se puede votar un outfit con algo que aún no tiene: a la IA no le sirve
+    votadas = {v: [ids for ids in (ids_de(f["clave"]) for f in con.execute("SELECT clave FROM sugerencias WHERE valor = ? ORDER BY creada DESC LIMIT 40", (v,))) if not ajenas & set(ids)] for v in ("no", "gusta")}
     prendas = [p for p in colocadas(list(mias.values())) if p.papel != "accesorio"]
     with tempfile.TemporaryDirectory(prefix="closet-outfits-") as tmp:
         hoja = Path(tmp, "armario.jpg")
@@ -139,6 +140,8 @@ def pensar(ctx: Contexto) -> None:
 
 def proponer(con, ids: list[int], titulo: str, motivo: str) -> None:
     prendas = [obtener(con, i) for i in dict.fromkeys(ids)]
+    if any(p.estado == "deseada" for p in prendas):
+        raise ValueError("Ese outfit lleva una prenda que todavía no tiene")
     if not completo(prendas):
         raise ValueError("Un outfit lleva un arriba, un abajo, un calzado y, como mucho, una capa")
     if graves := [a.texto for a in avisos(prendas) if a.grave]:
@@ -182,7 +185,7 @@ def otro(con, fijas: list[int], vistos: list[list[int]], hoy: date) -> Sugerenci
             return s
     mias = disponibles(con)
     ya |= {f["clave"] for f in con.execute("SELECT clave FROM sugerencias WHERE valor = 'no'")}
-    todas = list(combinaciones(mias.values(), [mias[i] for i in fijas if i in mias]))
+    todas = list(combinaciones(mias.values(), [mias.get(i) or obtener(con, i) for i in fijas]))  # lo fijado puede ser una deseada o algo de otra casa
     random.shuffle(todas)
     fuera_de_temporada = None
     for prendas in todas:
