@@ -4,6 +4,7 @@ import { pedir, urlFoto, type PrendaVieja } from "../api";
 import { usePrenda, useRefrescar } from "../datos";
 import { bajarFotosDeTienda, haFallado } from "../fotosTienda";
 import { EditorPrenda } from "./EditorPrenda";
+import { PegarFoto } from "./PegarFoto";
 import { Aviso, Cargando, FotoPrenda, Tono } from "./piezas";
 import { SubirFoto } from "./SubirFoto";
 
@@ -14,6 +15,7 @@ export function Borrador({ id, alGuardar }: { id: number; alGuardar: () => void 
   const [vieja, setVieja] = useState<string | null>(null);
   const [editando, setEditando] = useState(false);
   const [fallo, setFallo] = useState(false);
+  const [seVe, setSeVe] = useState(false);
   const esperando = p?.siguiente === "esperar";
   const { data: viejas } = useQuery({ queryKey: ["equivalentes", id, p?.nombre, p?.tono, p?.papel], enabled: !!p && !esperando && !p.vieja_id, queryFn: () => pedir<PrendaVieja[]>(`/api/prendas/${id}/equivalentes`) });
 
@@ -41,7 +43,7 @@ export function Borrador({ id, alGuardar }: { id: number; alGuardar: () => void 
   return (
     <div className="grid gap-6 lg:grid-cols-2 lg:gap-11">
       <div className="flex items-start gap-4">
-        <span className="flex h-[200px] w-[140px] shrink-0 items-center justify-center"><FotoPrenda p={p} ancho={960} /></span>
+        <span className="flex h-[200px] w-[140px] shrink-0 items-center justify-center"><FotoPrenda p={p} ancho={960} alVerAjena={() => setSeVe(true)} /></span>
         <div className="flex min-w-0 flex-col gap-2">
           <h2>{p.nombre ?? [p.marca, p.referencia].filter(Boolean).join(" ") ?? "Prenda nueva"}</h2>
           {p.tono && <span className="flex items-center gap-2"><Tono hex={p.tono_hex} grande />{p.tono}{p.tono_hex === null && <span className="text-xs text-suave">sin medir</span>}</span>}
@@ -55,7 +57,7 @@ export function Borrador({ id, alGuardar }: { id: number; alGuardar: () => void 
         {esperando && <Cargando que="Buscando los datos. Tarda cerca de un minuto y sigue aunque salgas de aquí." />}
         {p.siguiente === "bajar_fotos" && !fallo && <Cargando que="Trayendo las fotos de la tienda…" />}
         {p.aviso && !p.foto_id && <p className="font-semibold text-duda">{p.aviso}</p>}
-        {fallo && !p.foto_id && <p className="font-semibold text-duda">{p.marca ?? "La tienda"} no me deja traer las fotos. Con una captura o una foto tuya basta.</p>}
+        {fallo && !p.foto_id && (seVe ? <PegarFoto prenda={p} /> : <p className="font-semibold text-duda">{p.marca ?? "La tienda"} no me deja traer las fotos. Con una captura o una foto tuya basta.</p>)}
         {faltaFoto && <div className="flex flex-wrap items-start gap-2.5">{p.enlace_tienda && <a className="sec" href={p.enlace_tienda} target="_blank" rel="noreferrer">Abrir en {p.marca ?? "la tienda"}</a>}<SubirFoto prendaId={id} alSubir={() => void refrescar()} /></div>}
         {!!viejas?.length && <section className="linea"><h2>¿Es alguna de tu lista antigua?</h2><div className="flex flex-wrap gap-2.5">
           {viejas.map((v) => <button key={v.id} className="sec" aria-pressed={vieja === v.id} onClick={() => setVieja(v.id)}>{v.nombre}, {v.usos} {v.usos === 1 ? "uso" : "usos"}</button>)}

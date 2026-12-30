@@ -296,3 +296,13 @@ def test_la_lista_dice_si_la_foto_es_de_ia(ctx, jpg):
     assert prendas.buscar(ctx.con)[0].foto_procedencia is None
     altas.elegir_foto(ctx.con, p.id, f.id)
     assert prendas.buscar(ctx.con)[0].foto_procedencia == "ia"
+
+
+def test_una_foto_pegada_a_mano_basta_y_no_espera_a_las_demas(ctx):
+    ctx.ia.fichas["4860/106"] = FICHA
+    ctx.ia.analisis["prenda"] = Analisis([VISTA])
+    pid = altas.desde_texto(ctx, "4860/106/505").prenda.id
+    vaciar(ctx)
+    assert altas.foto_de_tienda(ctx, pid, E1, prenda_sobre_fondo("#43392c"), ultima=True).fotos_pendientes == []
+    vaciar(ctx)
+    assert altas.situacion(ctx.con, pid).siguiente == "completa" and prendas.obtener(ctx.con, pid).tipo == "pantalón"

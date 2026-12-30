@@ -52,3 +52,23 @@ def test_un_azul_casi_negro_no_se_llama_negro():
     assert nombrar("#1c1b1d") == "negro"
     assert nombrar("#38383a") == "negro lavado"
     assert nombrar("#404347") == "antracita"
+
+
+def test_la_ia_desempata_pero_no_contradice_lo_medido():
+    assert nombrar("#d0bfb2") == "rosa palo" and nombrar("#d0bfb2", "beige") == "beige"  # pantalón topo de Massimo Dutti
+    assert nombrar("#1e1e20", "blanco roto") == "negro"
+    assert nombrar("#d0bfb2", "un color inventado") == "rosa palo"
+
+
+def test_los_tonos_vaqueros_son_solo_para_vaqueros():
+    assert nombrar("#36455c") != "vaquero oscuro"
+    assert nombrar("#36455c", vaquero=True) == "vaquero oscuro"
+
+
+def test_en_unas_rayas_mide_el_color_dominante_y_no_la_mezcla(tmp_path):
+    im = Image.new("RGB", (400, 400), "white")
+    d = ImageDraw.Draw(im)
+    for y in range(80, 320, 12):
+        d.rectangle((80, y, 320, y + 5), fill="#1e2943")
+    im.save(tmp_path / "rayas.png")
+    assert distancia(medir(tmp_path / "rayas.png", "puesta", (20, 20, 80, 80), "azul marino"), "#1e2943") < 8

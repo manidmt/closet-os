@@ -5,6 +5,7 @@ import { pedir, type Estado, type PrendaDetalle } from "../api";
 import { CompararFotos } from "../componentes/CompararFotos";
 import { EditorPrenda } from "../componentes/EditorPrenda";
 import { Aviso, Cargando, FotoPrenda, Tono } from "../componentes/piezas";
+import { PegarFoto } from "../componentes/PegarFoto";
 import { SubirFoto } from "../componentes/SubirFoto";
 import { diaCorto, usePrenda, useRefrescar } from "../datos";
 
@@ -27,6 +28,7 @@ function Ficha({ p }: { p: PrendaDetalle }) {
 export function Prenda() {
   const { id } = useParams({ from: "/prenda/$id" });
   const [editando, setEditando] = useState(false);
+  const [seVe, setSeVe] = useState(false);
   const { data: p, error } = usePrenda(Number(id));
   const refrescar = useRefrescar();
   const estado = useMutation({ mutationFn: (e: Estado) => pedir(`/api/prendas/${id}`, { method: "PATCH", json: { estado: e } }), onSuccess: refrescar });
@@ -36,12 +38,13 @@ export function Prenda() {
       <Aviso error={error ?? estado.error} />
       {!p ? !error && <Cargando /> : (
         <div className="grid gap-6 lg:grid-cols-[300px_1fr] lg:gap-11">
-          <div className="relative flex h-[360px] justify-center bg-fondo lg:sticky lg:top-8"><FotoPrenda p={p} ancho={960} />{p.foto_procedencia === "ia" && <span className="absolute right-0 top-0 bg-tinta px-2 py-1 text-xs font-semibold text-white">Hecha con IA</span>}</div>
+          <div className="relative flex h-[360px] justify-center bg-fondo lg:sticky lg:top-8"><FotoPrenda p={p} ancho={960} alVerAjena={() => setSeVe(true)} />{p.foto_procedencia === "ia" && <span className="absolute right-0 top-0 bg-tinta px-2 py-1 text-xs font-semibold text-white">Hecha con IA</span>}</div>
           {editando ? <EditorPrenda key={p.id} prenda={p} cerrar={() => setEditando(false)} /> : (
             <div className="flex max-w-xl flex-col gap-[18px]">
               <div><h1>{p.nombre ?? "Sin nombre"}</h1><p className="dato mt-1.5">{[p.marca, [p.referencia, p.codigo_color].filter(Boolean).join("/")].filter(Boolean).join(" ")}{p.enlace && <> · <a className="underline" href={p.enlace} target="_blank" rel="noreferrer">Ver en la tienda</a></>}</p></div>
               {p.estado !== "activa" && <p className="font-semibold text-duda">{{ borrador: "Es un borrador", deseada: "La quieres, no la tienes", archivada: "Ya no la tienes" }[p.estado]}</p>}
               <Ficha p={p} />
+              {!p.foto_id && seVe && <PegarFoto prenda={p} />}
               <CompararFotos prenda={p} />
               <section className="linea"><h2>Añadir otra foto</h2><SubirFoto prendaId={p.id} modos={["prenda", "etiqueta"]} alSubir={() => void refrescar()} /></section>
               <section className="linea">{p.estado === "activa"

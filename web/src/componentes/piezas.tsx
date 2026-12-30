@@ -1,12 +1,20 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { SesionCaducada, urlFoto, type Prenda } from "../api";
 
 export const Tono = ({ hex, grande }: { hex: string | null; grande?: boolean }) =>
   <span className={`inline-block shrink-0 shadow-[inset_0_0_0_1px_#0002] ${grande ? "size-3" : "size-[9px]"}`} style={hex ? { background: hex } : { background: "linear-gradient(135deg,#fff 45%,#999 45% 55%,#fff 55%)" }} aria-hidden />;
 
-export function FotoPrenda({ p, ancho = 320, className = "" }: { p: Pick<Prenda, "foto_id" | "foto_procedencia" | "nombre" | "tipo">; ancho?: 320 | 960; className?: string }) {
-  if (!p.foto_id) return <span className={`dato grid h-full min-h-14 w-full place-items-center border border-dashed border-[#b9bab8] p-1 text-center ${className}`}>Sin foto</span>;
+/** Hay tiendas que dejan ver sus fotos pero no copiarlas: mientras no haya una propia, se enseña la suya desde su web. */
+function FotoAjena({ url, alt, className, alVer, si_no }: { url: string; alt: string; className: string; alVer?: () => void; si_no: ReactNode }) {
+  const [falla, setFalla] = useState(false);
+  return falla ? si_no : <img src={url} alt={alt} loading="lazy" referrerPolicy="no-referrer" onLoad={alVer} onError={() => setFalla(true)} className={className} />;
+}
+
+export function FotoPrenda({ p, ancho = 320, className = "", alVerAjena }: { p: Pick<Prenda, "foto_id" | "foto_procedencia" | "fotos_pendientes" | "nombre" | "tipo">; ancho?: 320 | 960; className?: string; alVerAjena?: () => void }) {
+  const ajena = p.fotos_pendientes[0]?.[0];
+  const nada = <span className={`dato grid h-full min-h-14 w-full place-items-center border border-dashed border-[#b9bab8] p-1 text-center ${className}`}>Sin foto</span>;
+  if (!p.foto_id) return ajena ? <FotoAjena key={ajena} url={ajena} alt={p.nombre ?? p.tipo ?? "Prenda"} alVer={alVerAjena} si_no={nada} className={`fundida max-h-full max-w-full object-contain ${className}`} /> : nada;
   return <img src={urlFoto(p.foto_id, ancho)} alt={p.nombre ?? p.tipo ?? "Prenda"} loading="lazy" className={`max-h-full max-w-full object-contain ${p.foto_procedencia === "mia" ? "" : "fundida"} ${className}`} />;
 }
 

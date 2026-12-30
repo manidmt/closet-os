@@ -1,6 +1,6 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { codificar } from "../marcador";
 import { abrir, detalle, prenda, respuesta, servidor } from "../prueba/util";
 
@@ -47,6 +47,26 @@ test("si el navegador tampoco puede con las fotos, ofrece abrir la tienda y subi
   abrir("/alta?prenda=9");
   expect(await screen.findByRole("link", { name: "Abrir en El Corte Inglés" })).toHaveAttribute("href", "https://www.elcorteingles.es/x");
   expect(screen.getByLabelText("Captura de la tienda")).toBeInTheDocument();
+  fireEvent.error(screen.getByRole("img", { name: "Prenda 9" }));
+  expect(screen.getByText("Sin foto")).toBeVisible();
+});
+
+test("si la tienda deja ver la foto pero no copiarla, la enseña y se puede pegar", async () => {
+  const url = "https://dam.elcorteingles.es/y-00.jpg";
+  const pedidas = servidor({ [`GET ${url}`]: () => { throw new TypeError("Failed to fetch"); }, "GET /api/prendas/9": detalle(9, { nombre: "Jersey", estado: "borrador", marca: "El Corte Inglés", siguiente: "bajar_fotos", fotos_pendientes: [[url, "puesta"], ["https://dam.elcorteingles.es/y-01.jpg", "puesta"]] }), "GET /api/prendas/9/equivalentes": [], "POST /api/prendas/9/foto-tienda": {} });
+  const leer = vi.fn().mockResolvedValueOnce([{ types: ["text/html"] }]).mockResolvedValue([{ types: ["text/html", "image/png"], getType: async () => new Blob(["x"], { type: "image/png" }) }]);
+  const persona = userEvent.setup();
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { read: leer } });
+  abrir("/alta?prenda=9");
+  const foto = await screen.findByRole("img", { name: "Jersey" });
+  expect(foto).toHaveAttribute("src", url);
+  expect(screen.queryByRole("button", { name: "Pegar foto" })).toBeNull();
+  fireEvent.load(foto);
+  const pegar = await screen.findByRole("button", { name: "Pegar foto" });
+  await persona.click(pegar);
+  expect(await screen.findByText(/No hay ninguna foto copiada/)).toBeVisible();
+  await persona.click(pegar);
+  await waitFor(() => expect(pedidas.find((p) => p.metodo === "POST")?.cuerpo).toMatchObject({ url, ultima: "true" }));
 });
 
 test("lo que manda el marcador no se guarda hasta pulsar", async () => {

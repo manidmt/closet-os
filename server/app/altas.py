@@ -122,15 +122,15 @@ def desde_foto(ctx: Contexto, foto_id: int, modo: Literal["prenda", "etiqueta", 
     return situacion(ctx.con, prenda_id)
 
 
-def foto_de_tienda(ctx: Contexto, prenda_id: int, url: str, contenido: bytes) -> Prenda:
-    """Una foto de la ficha que ha bajado el navegador del usuario."""
+def foto_de_tienda(ctx: Contexto, prenda_id: int, url: str, contenido: bytes, ultima: bool = False) -> Prenda:
+    """Una foto de la ficha que ha bajado el navegador del usuario. `ultima`: la ha pegado a mano y no habrá más."""
     with transaccion(ctx.con):
         pendientes = prendas.obtener(ctx.con, prenda_id).fotos_pendientes
         clase = next((c for u, c in pendientes if u == url), None)
         if clase is None:
             raise ValueError("Esa foto no es de la ficha de esta prenda")
         _guardar_de_tienda(ctx, prenda_id, url, clase, contenido)
-        quedan = [par for par in pendientes if par[0] != url]
+        quedan = [] if ultima else [par for par in pendientes if par[0] != url]
         prendas.anotar(ctx.con, prenda_id, {"fotos_pendientes": quedan})
         if not quedan:
             _encolar_analisis(ctx, prenda_id)
@@ -232,14 +232,16 @@ def _elegir_principal(con, prenda_id: int) -> None:
     prendas.anotar(con, prenda_id, {"foto_id": mejor and mejor.id})
 
 
-def _medir_tono(ctx: Contexto, prenda_id: int, caja=None) -> None:
+def _medir_tono(ctx: Contexto, prenda_id: int, caja=None, visto: str | None = None) -> None:
     orden = {"tejido": 0, "plano": 1, "puesta": 2}
     posibles = [f for f in fotos.de_prenda(ctx.con, prenda_id) if f.procedencia != "ia" and f.clase in orden]
     if not posibles:
         return
     mejor = min(posibles, key=lambda f: (orden[f.clase], f.id))
-    hexa = tono.medir(mejor.ruta, mejor.clase, caja)
-    prendas.actualizar(ctx.con, prenda_id, {"tono": tono.nombrar(hexa), "tono_hex": hexa}, "tienda" if mejor.procedencia == "tienda" else "foto")
+    hexa = tono.medir(mejor.ruta, mejor.clase, caja, visto)
+    p = prendas.obtener(ctx.con, prenda_id)
+    nombre = tono.nombrar(hexa, visto, vaquero="vaquer" in f"{p.tipo} {p.tejido}")
+    prendas.actualizar(ctx.con, prenda_id, {"tono": nombre, "tono_hex": hexa}, "tienda" if mejor.procedencia == "tienda" else "foto")
 
 
 def aplicar_vista(con, prenda_id: int, v: Vista) -> None:
@@ -317,7 +319,7 @@ def _analizar_prenda(ctx: Contexto, c: dict) -> None:
     with transaccion(ctx.con):
         if vistas:
             aplicar_vista(ctx.con, c["prenda_id"], vistas[0])
-        _medir_tono(ctx, c["prenda_id"], vistas[0].caja if vistas else None)
+        _medir_tono(ctx, c["prenda_id"], *((vistas[0].caja, vistas[0].tono) if vistas else ()))
         poner_nombre(ctx.con, c["prenda_id"])
 
 
@@ -342,7 +344,7 @@ def _analizar_foto(ctx: Contexto, c: dict) -> None:
                 fotos.recortar(ctx.con, foto.id, v.caja, pid, clave=f"recorte:{foto.id}")
                 ctx.con.execute("UPDATE fotos SET prenda_id = NULL WHERE id = ?", (foto.id,))  # la original se conserva, fuera de la ficha
                 _elegir_principal(ctx.con, pid)
-            _medir_tono(ctx, pid)
+            _medir_tono(ctx, pid, visto=v.tono)
             poner_nombre(ctx.con, pid)
         if ref and (ref.marca != "Mango" or ref.color) and not prendas.obtener(ctx.con, pid).enlace:
             _encolar_referencia(ctx, pid, ref)

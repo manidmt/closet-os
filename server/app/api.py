@@ -117,8 +117,8 @@ def crear_rutas(ajustes: Ajustes) -> APIRouter:
         return altas.desde_foto(ctx, f.id, modo, prenda_id)
 
     @r.post("/prendas/{pid}/foto-tienda")
-    def foto_tienda(ctx: Ctx, pid: int, foto: UploadFile, url: Annotated[str, Form()]):
-        return altas.foto_de_tienda(ctx, pid, url, leer(foto))
+    def foto_tienda(ctx: Ctx, pid: int, foto: UploadFile, url: Annotated[str, Form()], ultima: Annotated[bool, Form()] = False):
+        return altas.foto_de_tienda(ctx, pid, url, leer(foto), ultima)
 
     @r.post("/prendas/{pid}/plano", status_code=202)
     def plano(ctx: Ctx, pid: int):

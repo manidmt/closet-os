@@ -8,6 +8,8 @@ from .fotos import Caja, Clase, abrir
 from .vocabulario import TONOS
 
 _LADO = 400
+CERCA = 25      # a más distancia, lo medido no es lo que ve la IA
+MARGEN = 14     # cuánto puede alejarse del color medido el nombre que ve la IA
 _TOLERANCIA = 3  # salto máximo entre píxeles vecinos dentro del fondo
 
 
@@ -23,11 +25,14 @@ def distancia(a: str, b: str) -> float:
     return float(np.linalg.norm(_lab(_rgb(a)) - _lab(_rgb(b))))
 
 
-def nombrar(hexa: str) -> str:
+def nombrar(hexa: str, visto: str | None = None, vaquero: bool = False) -> str:
+    """El nombre más cercano al color medido. `visto` es el que da la IA mirando la prenda: gana si el color medido lo permite."""
     luz, a, b = _lab(_rgb(hexa))[0]
     # En lo muy oscuro manda el brillo y un marino acaba llamándose negro: si tira a azul, solo compite con azules
     azulado = luz < 22 and b < -3.5 and abs(a) < -b
-    return min((n for n in TONOS if not azulado or n.startswith("azul")), key=lambda n: distancia(hexa, TONOS[n]))
+    posibles = [n for n in TONOS if (not azulado or n.startswith("azul")) and (vaquero or not n.startswith("vaquero"))]
+    cerca = min(posibles, key=lambda n: distancia(hexa, TONOS[n]))
+    return visto if visto in posibles and distancia(hexa, TONOS[visto]) <= distancia(hexa, TONOS[cerca]) + MARGEN else cerca
 
 
 def _centro(px: np.ndarray, caja: Caja | None, parte: float = 0.4) -> np.ndarray:
@@ -51,7 +56,21 @@ def _sin_fondo(px: np.ndarray) -> np.ndarray:
     return px[prenda == 1] if prenda.mean() > 0.03 else _centro(px, None)
 
 
-def medir(ruta: Path, clase: Clase, caja: Caja | None = None) -> str:
+def _dominante(zona: np.ndarray, visto: str) -> np.ndarray:
+    """En rayas y estampados la mediana da un color que no existe: busca, entre los que hay, el que ha visto la IA."""
+    muestra = np.float32(zona[::max(1, len(zona) // 5000)])
+    _, grupo, centros = cv2.kmeans(muestra, min(4, len(muestra)), None, (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 20, 1), 1, cv2.KMEANS_PP_CENTERS)
+    partes = np.bincount(grupo.ravel(), minlength=len(centros)) / len(muestra)
+    posibles = [c for c, parte in zip(centros, partes) if parte > 0.12]
+    mejor = min(posibles, key=lambda c: distancia(_hexa(c), TONOS[visto]), default=None)
+    return mejor if mejor is not None and distancia(_hexa(mejor), TONOS[visto]) <= CERCA else np.median(zona, axis=0)
+
+
+def _hexa(rgb) -> str:
+    return "#%02x%02x%02x" % tuple(int(v) for v in rgb)
+
+
+def medir(ruta: Path, clase: Clase, caja: Caja | None = None, visto: str | None = None) -> str:
     im = abrir(ruta)
     im.thumbnail((_LADO, _LADO))
     px = np.asarray(im)
@@ -63,4 +82,7 @@ def medir(ruta: Path, clase: Clase, caja: Caja | None = None) -> str:
         zona = _sin_fondo(px)
     else:
         zona = _centro(px, caja)
-    return "#%02x%02x%02x" % tuple(int(v) for v in np.median(zona, axis=0))
+    hexa = _hexa(np.median(zona, axis=0))
+    if visto in TONOS and distancia(hexa, TONOS[visto]) > CERCA:
+        return _hexa(_dominante(zona, visto))
+    return hexa
