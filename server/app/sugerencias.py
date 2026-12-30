@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from itertools import product
 from pathlib import Path
-from typing import Literal
+from typing import Iterable, Iterator, Literal
 
 from PIL import Image, ImageDraw
 
@@ -34,19 +34,19 @@ class Sugerencia:
     de_temporada: bool = True
 
 
-def _clave(ids) -> str:
+def clave_de(ids) -> str:
     return ",".join(map(str, sorted(set(ids))))
 
 
-def _ids(clave: str) -> list[int]:
+def ids_de(clave: str) -> list[int]:
     return [int(i) for i in clave.split(",")]
 
 
-def _colocadas(prendas: list[Prenda]) -> list[Prenda]:
+def colocadas(prendas: list[Prenda]) -> list[Prenda]:
     return sorted(prendas, key=lambda p: (ORDEN.index(p.papel) if p.papel in ORDEN else 9, p.id))
 
 
-def _disponibles(con) -> dict[int, Prenda]:
+def disponibles(con) -> dict[int, Prenda]:
     return {p.id: p for p in buscar(con, casa=casa_actual(con)) if p.papel in ORDEN}
 
 
@@ -55,23 +55,32 @@ def _falta(prendas) -> list[str]:
     return [p for p in OBLIGATORIOS if p not in hay]
 
 
-def _completo(prendas: list[Prenda]) -> bool:
+def completo(prendas: list[Prenda]) -> bool:
     papeles = [p.papel for p in prendas]
     return all(papeles.count(p) == 1 for p in OBLIGATORIOS) and papeles.count("capa") <= 1
 
 
-def _estacion(dia: date) -> str:
+def estacion(dia: date) -> str:
     return ("invierno", "primavera", "verano", "otoño")[dia.month % 12 // 3]
 
 
-def _de_temporada(prendas: list[Prenda], hoy: date) -> bool:
-    return all(not p.temporadas or _VALE[_estacion(hoy)] & set(p.temporadas) for p in prendas)
+def de_temporada(prendas: list[Prenda], hoy: date) -> bool:
+    return all(not p.temporadas or _VALE[estacion(hoy)] & set(p.temporadas) for p in prendas)
+
+
+def combinaciones(prendas: Iterable[Prenda], fijas: Iterable[Prenda] = ()) -> Iterator[list[Prenda]]:
+    """Todos los outfits completos que salen de esas prendas, con y sin capa, sin mirar si pegan (para eso, `avisos`)."""
+    prendas, puestas = list(prendas), {p.papel: p for p in fijas}
+    zonas = [[puestas[z]] if z in puestas else [p for p in prendas if p.papel == z] for z in OBLIGATORIOS]
+    capas = [puestas["capa"]] if "capa" in puestas else [None, *(p for p in prendas if p.papel == "capa")]
+    for c in product(capas, *zonas):
+        yield [p for p in c if p]
 
 
 # --- Pensar -------------------------------------------------------------------
 
 def programar(con, ahora: datetime) -> int:
-    if falta := _falta(_disponibles(con).values()):
+    if falta := _falta(disponibles(con).values()):
         raise ValueError(f"Para combinar te falta ropa de: {', '.join(falta)}")
     return trabajos.programar(con, TRABAJO, ahora)
 
@@ -106,11 +115,11 @@ def _hoja(con, prendas: list[Prenda], destino: Path) -> None:
 
 def pensar(ctx: Contexto) -> None:
     con = ctx.con
-    mias = _disponibles(con)
+    mias = disponibles(con)
     if _falta(mias.values()):
         return
-    votadas = {v: [_ids(f["clave"]) for f in con.execute("SELECT clave FROM sugerencias WHERE valor = ? ORDER BY creada DESC LIMIT 40", (v,))] for v in ("no", "gusta")}
-    prendas = [p for p in _colocadas(list(mias.values())) if p.papel != "accesorio"]
+    votadas = {v: [ids_de(f["clave"]) for f in con.execute("SELECT clave FROM sugerencias WHERE valor = ? ORDER BY creada DESC LIMIT 40", (v,))] for v in ("no", "gusta")}
+    prendas = [p for p in colocadas(list(mias.values())) if p.papel != "accesorio"]
     with tempfile.TemporaryDirectory(prefix="closet-outfits-") as tmp:
         hoja = Path(tmp, "armario.jpg")
         _hoja(con, prendas, hoja)
@@ -118,8 +127,8 @@ def pensar(ctx: Contexto) -> None:
     buenas = {}
     for o in propuestas:
         elegidas = [mias[i] for i in set(o.prendas) if i in mias]
-        if len(elegidas) == len(o.prendas) and _completo(elegidas) and not any(a.grave for a in avisos(elegidas)):
-            buenas.setdefault(_clave(o.prendas), o)
+        if len(elegidas) == len(o.prendas) and completo(elegidas) and not any(a.grave for a in avisos(elegidas)):
+            buenas.setdefault(clave_de(o.prendas), o)
     if not buenas:
         return
     with transaccion(con):
@@ -130,11 +139,11 @@ def pensar(ctx: Contexto) -> None:
 
 def proponer(con, ids: list[int], titulo: str, motivo: str) -> None:
     prendas = [obtener(con, i) for i in dict.fromkeys(ids)]
-    if not _completo(prendas):
+    if not completo(prendas):
         raise ValueError("Un outfit lleva un arriba, un abajo, un calzado y, como mucho, una capa")
     if graves := [a.texto for a in avisos(prendas) if a.grave]:
         raise ValueError(graves[0])
-    con.execute("INSERT INTO sugerencias (clave, titulo, motivo) VALUES (?, ?, ?) ON CONFLICT(clave) DO UPDATE SET titulo = excluded.titulo, motivo = excluded.motivo", (_clave(ids), titulo, motivo))
+    con.execute("INSERT INTO sugerencias (clave, titulo, motivo) VALUES (?, ?, ?) ON CONFLICT(clave) DO UPDATE SET titulo = excluded.titulo, motivo = excluded.motivo", (clave_de(ids), titulo, motivo))
 
 
 MANEJADORES[TRABAJO] = lambda ctx, _: pensar(ctx)
@@ -144,12 +153,12 @@ MANEJADORES[TRABAJO] = lambda ctx, _: pensar(ctx)
 
 def listar(con, hoy: date) -> list[Sugerencia]:
     """Las que se pueden llevar hoy: con ropa que sigue en el armario y está en esta casa. Primero las de temporada."""
-    mias, r = _disponibles(con), []
+    mias, r = disponibles(con), []
     for f in con.execute("SELECT * FROM sugerencias WHERE valor IS NOT 'no' ORDER BY rowid"):
-        prendas = [mias.get(i) for i in _ids(f["clave"])]
+        prendas = [mias.get(i) for i in ids_de(f["clave"])]
         if all(prendas):
-            prendas = _colocadas(prendas)
-            r.append(Sugerencia([p.id for p in prendas], f["titulo"], f["motivo"], f["ocasion"], f["origen"], f["valor"], _de_temporada(prendas, hoy)))
+            prendas = colocadas(prendas)
+            r.append(Sugerencia([p.id for p in prendas], f["titulo"], f["motivo"], f["ocasion"], f["origen"], f["valor"], de_temporada(prendas, hoy)))
     return sorted(r, key=lambda s: not s.de_temporada)
 
 
@@ -161,28 +170,25 @@ def valorar(con, ids: list[int], valor: Valor | None) -> None:
     for i in ids:
         obtener(con, i)
     with transaccion(con):
-        con.execute("INSERT INTO sugerencias (clave, origen, valor) VALUES (?, 'mia', ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor", (_clave(ids), valor))
+        con.execute("INSERT INTO sugerencias (clave, origen, valor) VALUES (?, 'mia', ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor", (clave_de(ids), valor))
         con.execute("DELETE FROM sugerencias WHERE origen = 'mia' AND valor IS NULL")
 
 
 def otro(con, fijas: list[int], vistos: list[list[int]], hoy: date) -> Sugerencia | None:
     """El siguiente outfit: uno pensado que lleve lo fijado y, si no quedan, uno cualquiera que cumpla las reglas."""
-    ya = {_clave(v) for v in vistos}
+    ya = {clave_de(v) for v in vistos}
     for s in listar(con, hoy):
-        if set(fijas) <= set(s.prendas) and _clave(s.prendas) not in ya:
+        if set(fijas) <= set(s.prendas) and clave_de(s.prendas) not in ya:
             return s
-    mias = _disponibles(con)
+    mias = disponibles(con)
     ya |= {f["clave"] for f in con.execute("SELECT clave FROM sugerencias WHERE valor = 'no'")}
-    puestas = {mias[i].papel: mias[i] for i in fijas if i in mias}
-    zonas = [[puestas[z]] if z in puestas else [p for p in mias.values() if p.papel == z] for z in OBLIGATORIOS]
-    capas = [puestas["capa"]] if "capa" in puestas else [None, *(p for p in mias.values() if p.papel == "capa")]
-    todas = [[p for p in c if p] for c in product(capas, *zonas)]
+    todas = list(combinaciones(mias.values(), [mias[i] for i in fijas if i in mias]))
     random.shuffle(todas)
     fuera_de_temporada = None
     for prendas in todas:
-        if _clave(p.id for p in prendas) in ya or avisos(prendas):
+        if clave_de(p.id for p in prendas) in ya or avisos(prendas):
             continue
-        s = Sugerencia([p.id for p in _colocadas(prendas)], origen="reglas", de_temporada=_de_temporada(prendas, hoy))
+        s = Sugerencia([p.id for p in colocadas(prendas)], origen="reglas", de_temporada=de_temporada(prendas, hoy))
         if s.de_temporada:
             return s
         fuera_de_temporada = fuera_de_temporada or s
@@ -191,9 +197,9 @@ def otro(con, fijas: list[int], vistos: list[list[int]], hoy: date) -> Sugerenci
 
 def mirar(con, ids: list[int]) -> dict:
     """Lo que hay que saber de un outfit que se está probando."""
-    clave = _clave(ids)
+    clave = clave_de(ids)
     f = con.execute("SELECT * FROM sugerencias WHERE clave = ?", (clave,)).fetchone()
     dias = con.execute("""SELECT o.fecha, GROUP_CONCAT(op.prenda_id) AS ids FROM outfits o JOIN outfit_prendas op ON op.outfit_id = o.id
                           WHERE o.estado = 'puesto' GROUP BY o.id ORDER BY o.fecha DESC""")
-    puesto = next((d["fecha"] for d in dias if set(ids) <= set(_ids(d["ids"]))), None)  # puede llevar además algo debajo
+    puesto = next((d["fecha"] for d in dias if set(ids) <= set(ids_de(d["ids"]))), None)  # puede llevar además algo debajo
     return {"avisos": avisos([obtener(con, i) for i in ids]), "puesto": puesto, **{c: f[c] if f else None for c in ("titulo", "motivo", "ocasion", "valor")}}

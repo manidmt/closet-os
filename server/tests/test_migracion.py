@@ -1,6 +1,6 @@
 import sqlite3
 
-from app.db import ESQUEMA, conectar
+from app.db import ESQUEMA, VERSION, conectar
 
 
 def base_vieja(ruta):
@@ -21,7 +21,7 @@ def base_vieja(ruta):
 def test_migrar_conserva_todo_y_deja_de_reutilizar_numeros(tmp_path):
     base_vieja(tmp_path / "closet.db")
     con = conectar(tmp_path / "closet.db")
-    assert con.execute("PRAGMA user_version").fetchone()[0] == 4
+    assert con.execute("PRAGMA user_version").fetchone()[0] == VERSION
     assert con.execute("PRAGMA foreign_keys").fetchone()[0] == 1 and not con.execute("PRAGMA foreign_key_check").fetchall()
     assert con.execute("SELECT foto_id FROM prendas").fetchone()[0] == 7
     assert [con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("fotos", "outfits", "outfit_prendas", "detecciones")] == [1, 1, 1, 1]

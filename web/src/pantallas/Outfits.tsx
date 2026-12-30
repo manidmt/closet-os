@@ -1,28 +1,14 @@
 import { useMutation } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { pedir, urlFoto, urlRecorte, type Outfit, type Papel, type Prenda, type Sugerencia } from "../api";
+import { pedir, urlFoto, type Outfit, type Prenda, type Sugerencia } from "../api";
+import { aTexto, Conjunto, deTexto, listaDe, repartir, ZONAS, type Mapa, type Puesto, type Zona } from "../componentes/Conjunto";
 import { Aviso, Cabecera, Cargando, Tono } from "../componentes/piezas";
 import { duracionGiro, Rueda } from "../componentes/Rueda";
 import { diaCorto, haceDias, hoy, mayuscula, useCasas, useDias, useMirada, usePrendas, useRefrescar, useSugerencias } from "../datos";
 
 export interface BusquedaOutfits { ver?: "sugeridos" | "llevados"; p?: string }
-type Zona = Exclude<Papel, "accesorio">;
-type Puesto = Record<Zona, number | null>;
-type Mapa = Map<number, Prenda>;
-
-const ZONAS: [Zona, string, string][] = [["capa", "Abrigo", "flex-[30]"], ["arriba", "Arriba", "flex-[29]"], ["abajo", "Abajo", "flex-[34]"], ["calzado", "Calzado", "flex-[15]"]];
 const FALTA: Record<Zona, string> = { capa: "un abrigo", arriba: "algo de arriba", abajo: "un pantalón", calzado: "calzado" };
-const DEBAJO = ["camiseta", "camiseta de tirantes", "camisa", "polo"];
-export const aTexto = (ids: number[]) => ids.join("-");
-const deTexto = (p?: string) => (p ? p.split("-").map(Number) : []);
-
-/** Una prenda por zona. Si un día llevaba dos arriba, la que se veía: la de fuera. */
-function repartir(ids: number[], mapa: Mapa): Puesto {
-  const de = (z: Zona) => ids.map((i) => mapa.get(i)).filter((p): p is Prenda => p?.papel === z).sort((a, b) => Number(DEBAJO.includes(a.tipo ?? "")) - Number(DEBAJO.includes(b.tipo ?? "")))[0]?.id ?? null;
-  return { capa: de("capa"), arriba: de("arriba"), abajo: de("abajo"), calzado: de("calzado") };
-}
-const listaDe = (p: Puesto) => ZONAS.map(([z]) => p[z]).filter((i): i is number => i !== null);
 const completo = (p: Puesto) => p.arriba !== null && p.abajo !== null && p.calzado !== null;
 
 function Probar({ prendas, mapa, casa }: { prendas: Prenda[]; mapa: Mapa; casa: string }) {
@@ -116,17 +102,6 @@ function Probar({ prendas, mapa, casa }: { prendas: Prenda[]; mapa: Mapa; casa: 
     </div>);
 }
 
-/** Las prendas de un outfit, colocadas como sobre la cama. */
-function Conjunto({ ids, mapa }: { ids: number[]; mapa: Mapa }) {
-  const p = repartir(ids, mapa);
-  const sitios: Record<Zona, string> = p.capa
-    ? { capa: "left-0 top-0 h-[58%] w-[54%]", arriba: "right-0 top-[3%] h-[44%] w-[50%]", abajo: "right-[3%] bottom-0 h-[54%] w-[44%]", calzado: "left-[4%] bottom-[3%] h-[25%] w-[42%]" }
-    : { capa: "", arriba: "left-0 top-0 h-[54%] w-[66%]", abajo: "right-0 bottom-0 h-[64%] w-[46%]", calzado: "left-[4%] bottom-[4%] h-[26%] w-[44%]" };
-  return <span className="relative block aspect-[4/5] w-full">{(["abajo", "arriba", "capa", "calzado"] as Zona[]).map((z) => {
-    const x = p[z] !== null && mapa.get(p[z]);
-    return x && x.foto_outfit_id ? <img key={z} src={urlRecorte(x.foto_outfit_id)} alt={x.nombre ?? ""} loading="lazy" className={`recortada absolute object-contain ${sitios[z]}`} /> : null;
-  })}</span>;
-}
 const rejilla = "grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-10 xl:grid-cols-5";
 
 function Sugeridos({ mapa }: { mapa: Mapa }) {

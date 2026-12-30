@@ -169,3 +169,12 @@ def test_lo_de_otono_vale_en_invierno_y_lo_de_verano_no(ctx, armario):
     prendas.actualizar(ctx.con, a["rosa"], {"temporadas": ["primavera", "verano"]}, "usuario")
     pensar(ctx, propuesta(a["jersey"], a["vaquero"], a["botas"]), propuesta(a["rosa"], a["vaquero"], a["botas"]))
     assert {s.prendas[0]: s.de_temporada for s in sugerencias.listar(ctx.con, HOY)} == {a["jersey"]: True, a["rosa"]: False}
+
+
+def test_combinaciones_con_y_sin_capa_y_respetando_lo_fijado(con):
+    ids = {n: prendas.crear(con, {"nombre": n, "tipo": t}, "usuario", "activa").id for n, t in
+           (("A", "camiseta"), ("B", "jersey"), ("C", "vaquero"), ("D", "botas"), ("E", "abrigo"), ("F", "gorra"))}
+    mias = [prendas.obtener(con, i) for i in ids.values()]
+    todas = [{p.nombre for p in o} for o in sugerencias.combinaciones(mias)]
+    assert sorted("".join(sorted(o)) for o in todas) == ["ACD", "ACDE", "BCD", "BCDE"]
+    assert len(list(sugerencias.combinaciones(mias, [prendas.obtener(con, ids["E"]), prendas.obtener(con, ids["B"])]))) == 1
