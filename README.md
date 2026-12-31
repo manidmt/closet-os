@@ -54,7 +54,7 @@ La IA busca ocho por cada hueco; el servidor abre la ficha de cada uno, descarta
 
 ## Copias
 
-Cada día a las 4:30, en `~/backups/closet-os` y en `/mnt/trabajo/closet-os` (otro disco): 14 copias de la base y todas las fotos. Las fotos borradas en la aplicación siguen en la copia.
+Cada día a las 4:30, en `~/backups/closet-os` y en `/mnt/trabajo/closet-os` (otro disco): 14 copias de la base y todas las fotos. Las fotos borradas en la aplicación siguen en la copia. Si no tienes un segundo disco, quita esa línea de `despliegue/closet-copia.service`.
 
 Para restaurar:
 
@@ -67,3 +67,7 @@ Para restaurar:
 ## Herramientas para agentes (MCP)
 
     claude mcp add closet --env PYTHONPATH=$HOME/Desktop/closet-os/server -- $HOME/Desktop/closet-os/server/.venv/bin/python -m app.mcp_server
+
+## Licencia
+
+[MIT](LICENSE). Lo de terceros, en `THIRD_PARTY.md`.
