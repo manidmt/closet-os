@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Closet, mockup de la fase 1</title>
+<style>
+@font-face{font-family:Archivo;src:url("FUENTE") format("woff2");font-weight:100 900;font-stretch:62% 125%}
+.app{--fondo:#f0f0ef;--tinta:#1c1d1f;--suave:#6b6d70;--linea:#d9d9d6;--hoja:#fbfbfa;--si:#2f5d46;--duda:#9a5b12;
+  background:var(--fondo);color:var(--tinta);font:400 15px/1.4 Archivo,system-ui,sans-serif;container-type:inline-size;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.app *{box-sizing:border-box}.app button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left;padding:0}
+.app button:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.app img{display:block;mix-blend-mode:multiply;filter:brightness(1.07)} /* el fondo de las fotos de tienda se funde con el de la página; el tono de la prenda queda igual */
+.dos{display:flex;flex-direction:column;gap:18px}.chips button{white-space:nowrap;flex:none}
+.p{flex:1;padding:20px 18px 24px;display:flex;flex-direction:column;gap:20px}
+h2{font-size:25px;line-height:1.1;font-weight:600;font-stretch:108%;margin:0;letter-spacing:-.01em}
+h3{font-size:15px;font-weight:600;margin:0}.dato{font-stretch:80%;font-variant-numeric:tabular-nums;color:var(--suave);font-size:14px}
+.fila{display:flex;align-items:center;gap:10px}.entre{justify-content:space-between}
+.boton{display:block;width:100%;background:var(--tinta)!important;color:#fff!important;text-align:center!important;padding:15px!important;border-radius:4px;font-weight:600!important}
+.sec{display:inline-block;padding:9px 13px!important;border:1px solid var(--linea)!important;border-radius:4px;background:var(--hoja)!important;font-size:14px!important}
+.sec.on{border-color:var(--tinta)!important;box-shadow:inset 0 0 0 1px var(--tinta)}
+.nav{display:flex;border-top:1px solid var(--linea);background:var(--fondo)}
+.nav button{flex:1;padding:14px 0 18px;text-align:center;color:var(--suave);font-size:14px}.nav .on{color:var(--tinta);font-weight:650}
+.tono{width:12px;height:12px;display:inline-block;flex:none;box-shadow:inset 0 0 0 1px #0002}
+/* Semana en tonos: cada día, la pila de colores que llevé */
+.semana{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.dia{display:flex;flex-direction:column;gap:7px;align-items:center;font-size:13px;color:var(--suave)}
+.pila{width:100%;height:92px;display:flex;flex-direction:column}.pila i{flex:1}.pila.vacia{border:1px dashed #b9bab8}
+.dia.hoy{color:var(--tinta);font-weight:650}
+.rejilla{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 8px}
+.prenda .foto{height:138px;display:flex;align-items:center;justify-content:center}.prenda img{max-width:100%;max-height:100%}
+.prenda .pie{display:flex;gap:6px;align-items:baseline;font-size:13px;line-height:1.25;margin-top:6px}.prenda .tono{width:9px;height:9px}
+.chips{display:flex;gap:18px;overflow:auto;scrollbar-width:none;font-size:15px;color:var(--suave)}.chips .on{color:var(--tinta);font-weight:650;border-bottom:2px solid var(--tinta)}
+.buscar{border:0;border-bottom:1px solid var(--tinta);background:none;font:inherit;padding:8px 0;width:100%;border-radius:0;color:inherit}.buscar::placeholder{color:var(--suave)}
+.ficha{display:grid;grid-template-columns:auto 1fr;gap:9px 18px;font-size:15px;margin:0}.ficha dt{color:var(--suave)}.ficha dd{margin:0}
+.origen{font-size:12px;color:var(--suave);font-stretch:85%}
+.dudas{display:flex;gap:8px}.dudas button{flex:1;padding:8px 4px 7px!important;border:1px solid var(--linea)!important;background:var(--hoja)!important;border-radius:4px;font-size:12.5px!important;text-align:center!important;line-height:1.2}
+.dudas img{height:82px;margin:0 auto 5px}.dudas .on{border-color:var(--tinta)!important;box-shadow:inset 0 0 0 1px var(--tinta)}
+.linea{border-top:1px solid var(--linea);padding-top:16px;display:flex;flex-direction:column;gap:12px}
+.par{display:grid;grid-template-columns:58px 1fr auto;gap:12px;align-items:center}.par img{max-height:64px;max-width:58px;margin:auto}
+.ok{color:var(--si);font-size:14px;font-weight:600}.nota{color:var(--duda);font-size:14px;font-weight:600}
+.heroe{height:360px;display:flex;justify-content:center}.heroe img{height:100%}
+.comparar{display:grid;grid-template-columns:1fr 1fr;gap:10px}.comparar img{height:190px;margin:auto}.comparar button{padding:10px!important;border:1px solid var(--linea)!important;background:var(--hoja)!important;border-radius:4px;font-size:13.5px!important}.comparar .on{border-color:var(--tinta)!important;box-shadow:inset 0 0 0 1px var(--tinta)}
+.marca{display:none}
+@container (min-width:800px){
+  .cuerpo{display:grid;grid-template-columns:170px 1fr;min-height:760px}.nav{order:-1;flex-direction:column;border:0;border-right:1px solid var(--linea);padding:30px 0 0 28px;gap:4px}
+  .nav button{flex:none;text-align:left;padding:7px 0;font-size:16px}.marca{display:block;font-size:20px;font-weight:650;font-stretch:112%;margin-bottom:22px}
+  .p{padding:32px 40px}.rejilla{grid-template-columns:repeat(6,1fr);gap:34px 14px}.prenda .foto{height:176px}.dos{display:grid;grid-template-columns:300px 1fr;gap:44px;align-items:start}
+}
+.cuerpo{flex:1;display:flex;flex-direction:column}@container (min-width:800px){.cuerpo{display:grid}}
+.tablero{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:26px 20px}.tablero figure{margin:0}.tablero figcaption{font:500 14px/1.4 var(--font-sans,system-ui);color:var(--muted-foreground,#666);margin-bottom:8px}
+.tablero .app{border-radius:14px;min-height:760px;box-shadow:0 0 0 1px #0002}
+</style></head><body><div id="raiz"></div>
+<script>
+/*FOTOS*/
+const modo="MODO";
+const P=[["cazadora","Cazadora ante","#43302a"],["jersey_visón","Jersey punto fino","#a59483"],["balloon","Balloon","#463f33"],["polo_crudo","Polo punto","#e4dcc8"],["pant_marino","Pantalón pinzas","#1b2233"],["polo_gris","Polo lana","#55585c"],["chino_marron","Chino slim","#614737"],["chaqueta","Chaqueta zip","#1b1d2c"],["balloon_negro","Balloon","#20201e"],["chino_choco","Chino cropped","#282020"],["chino_negro","Chino regular","#252525"]];
+const t=c=>`<span class="tono" style="background:${c}"></span>`;
+const prenda=([f,n,c])=>`<button class="prenda" data-ir="prenda"><span class="foto"><img src="${F[f]}" alt=""></span><span class="pie">${t(c)}<span>${n}</span></span></button>`;
+const dias=[["J",["#1b1d2c","#e4dcc8","#614737","#efefec"]],["V",["#55585c","#252525","#1e1e20"]],["S",null],["D",["#43302a","#a59483","#1b2233","#80542f"]],["L",["#e4dcc8","#463f33","#f3f0e8"]],["M",["#a59483","#282020","#80542f"]],["X",[]]];
+const S={
+hoy:`<div class="p"><div class="fila entre"><h2>Miércoles 30</h2><button class="sec">Madrid</button></div>
+ <div class="dos"><div><button class="boton" data-ir="confirmar">Foto de hoy</button></div>
+ <div class="linea" style="border:0;padding:0"><button class="par" data-ir="confirmar" style="width:100%"><img src="${F.dia}" alt=""><span><h3>Ayer está por confirmar</h3><span class="dato">4 reconocidas, 1 pregunta</span></span><span class="nota">Revisar</span></button></div></div>
+ <div class="linea"><h3>Últimos siete días</h3><div class="semana">${dias.map(([d,c],i)=>`<div class="dia ${i==6?"hoy":""}"><div class="pila ${c&&c.length?"":"vacia"}">${(c||[]).map(x=>`<i style="background:${x}"></i>`).join("")}</div>${d}</div>`).join("")}</div></div>
+ <div class="linea"><div class="fila entre"><h3>Recién llegadas</h3><span class="dato">2 borradores</span></div><div class="rejilla">${P.slice(0,3).map(prenda).join("")}</div></div></div>`,
+armario:`<div class="p"><div class="fila entre"><h2>Armario</h2><span class="dato">11 prendas</span></div><input class="buscar" placeholder="Busca: balloon, crudo, 4860/106…" aria-label="Buscar">
+ <div class="chips"><button class="on">Todo</button><button>Arriba</button><button>Capa</button><button>Abajo</button><button>Calzado</button><button>Más filtros</button></div><div class="rejilla">${P.map(prenda).join("")}</div></div>`,
+prenda:`<div class="p"><div class="fila entre"><button data-ir="armario">← Armario</button><button>Editar</button></div><div class="dos"><div class="heroe"><img src="${F.balloon}" alt="Pantalón balloon caqui oscuro"></div>
+ <div style="display:flex;flex-direction:column;gap:18px"><div><h2>Pantalón balloon estructura</h2><div class="dato" style="margin-top:6px">Zara 4860/106/505</div></div>
+ <dl class="ficha"><dt>Tono</dt><dd class="fila" style="gap:8px">${t("#463f33")} caqui oscuro</dd><dt>Corte</dt><dd>balloon</dd><dt>Tejido</dt><dd>98% algodón, 2% elastano</dd><dt>Casa</dt><dd>Madrid</dd><dt>Usos</dt><dd>12, el último el lunes</dd></dl>
+ <div class="linea"><h3>Foto generada, para comparar</h3><div class="comparar"><button class="on"><img src="${F.balloon}" alt=""><br>De la tienda<br><span class="origen">La que se ve en el armario</span></button><button><img src="${F.ia}" alt=""><br>Hecha con IA<br><span class="origen">Ojo: puede cambiar el corte</span></button></div></div></div></div></div>`,
+alta:`<div class="p"><h2>Añadir prenda</h2><div><input class="buscar" value="4860/106/505" aria-label="Referencia o enlace" style="font-size:20px"><div class="dato" style="margin-top:7px">Referencia de Zara o Mango, o enlace de cualquier tienda</div></div>
+ <div class="dos"><div class="fila" style="gap:16px;align-items:flex-start"><img src="${F.balloon}" alt="" style="height:200px"><div style="display:flex;flex-direction:column;gap:9px"><h3>Pantalón balloon estructura</h3><span class="fila" style="gap:7px">${t("#463f33")} caqui oscuro</span><span>balloon</span><span>98% algodón, 2% elastano</span><span class="dato">29,95 €</span></div></div>
+ <div class="linea"><h3>¿Es alguna de tu lista antigua?</h3><div class="fila" style="flex-wrap:wrap"><button class="sec">Zara Verdes, 24 usos</button><button class="sec">Cargo Verde, 9 usos</button><button class="sec on">Ninguna</button></div><button class="boton" data-ir="armario">Guardar en el armario</button></div></div>
+ <div class="linea"><h3>¿No tienes la referencia?</h3><div class="fila" style="flex-wrap:wrap"><button class="sec">Foto de la etiqueta</button><button class="sec">Foto de la prenda</button><button class="sec">Captura de la tienda</button></div></div></div>`,
+confirmar:`<div class="p"><div class="fila entre"><h2>¿Qué llevabas?</h2><button class="sec">Mar 29</button></div>
+ <div class="dos"><div class="heroe" style="height:210px"><img src="${F.dia}" alt="Foto del día"></div><div style="display:flex;flex-direction:column;gap:16px">
+ <div class="par"><img src="${F.d_pant}" alt=""><span><h3>Balloon caqui oscuro</h3><span class="dato">Zara 4860/106</span></span><span class="ok">Es esta</span></div>
+ <div class="linea"><div class="par"><img src="${F.d_jersey}" alt=""><span><h3>Jersey marrón</h3><span class="nota">No lo tengo claro</span></span></div><div class="dudas"><button><img src="${F["jersey_visón"]}" alt="">Jersey punto</button><button><img src="${F.polo_gris}" alt="">Polo lana</button><button class="on"><br><br>Es nueva<br><br></button></div></div>
+ <div class="linea"><h3>¿Qué camiseta llevabas debajo?</h3><div class="fila" style="flex-wrap:wrap"><button class="sec">Blanca básica</button><button class="sec">Gris jaspeada</button><button class="sec">Otra</button><button class="sec on">Saltar</button></div></div>
+ <button class="boton" data-ir="hoy">Confirmar</button></div></div></div>`};
+const nombres={hoy:"Hoy",alta:"Añadir",armario:"Armario"};
+const app=v=>`<div class="app"><div class="cuerpo"><main style="display:flex;flex-direction:column;flex:1;min-width:0">${S[v]}</main><nav class="nav"><span class="marca">Closet</span>${Object.entries(nombres).map(([k,n])=>`<button data-ir="${k}" class="${k==v||(k=="hoy"&&v=="confirmar")||(k=="armario"&&v=="prenda")?"on":""}">${n}</button>`).join("")}</nav></div></div>`;
+const raiz=document.getElementById("raiz");
+if(modo=="navegable"){document.body.style.cssText="margin:0;background:#f0f0ef";const ir=v=>{raiz.innerHTML=app(v);raiz.firstChild.style.minHeight="100vh";scrollTo(0,0)};ir("hoy");raiz.onclick=e=>{const b=e.target.closest("[data-ir]");b&&ir(b.dataset.ir)}}
+else if(modo=="escritorio")raiz.innerHTML=`<div style="overflow-x:auto"><div style="width:1180px;zoom:.61">${app("armario")}<br>${app("prenda")}</div></div>`;
+else raiz.innerHTML=`<div class="tablero">${[["hoy","Hoy: la semana se lee por los colores que llevaste"],["confirmar","Confirmar el día: lo claro ya viene puesto, solo pregunta lo dudoso"],["alta","Añadir con una referencia"],["armario","Armario"],["prenda","Prenda, con la foto de IA al lado de la real"]].map(([v,c])=>`<figure><figcaption>${c}</figcaption>${app(v)}</figure>`).join("")}</div>`;
+</script></body></html>
