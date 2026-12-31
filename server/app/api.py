@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Query, Response, Up
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import altas, api_compras, api_looks, api_semana, db, fotos, notion_viejo, outfits, prendas, sugerencias, trabajos
+from . import altas, api_compras, api_looks, api_semana, db, fotos, notion_viejo, outfits, prendas, sugerencias, tiempo, trabajos
 from .config import Ajustes
 from .db import transaccion
 from .outfits import Decision
@@ -189,11 +189,11 @@ def crear_rutas(ajustes: Ajustes) -> APIRouter:
 
     @r.post("/dias")
     def apuntar(ctx: Ctx, d: Dia):
-        return outfits.registrar(ctx.con, d.fecha or date.today(), d.prendas, confirmado=True)
+        return outfits.registrar(ctx.con, d.fecha or tiempo.hoy(), d.prendas, confirmado=True)
 
     @r.post("/dias/foto")
     def foto_del_dia(ctx: Ctx, foto: UploadFile, clave: Annotated[str, Form(min_length=1, max_length=100)]):
-        return outfits.recibir_foto(ctx.con, leer(foto), clave, date.today())
+        return outfits.recibir_foto(ctx.con, leer(foto), clave, tiempo.hoy())
 
     @r.get("/dias")
     def dias(ctx: Ctx, desde: date, hasta: date):
