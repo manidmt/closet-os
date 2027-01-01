@@ -137,12 +137,12 @@ test("lo que falta sale con productos de verdad: tocar uno lo pone en los outfit
   expect(lista.getAllByRole("button").map((b) => b.textContent)).toEqual(["99 €Tienda 2", "129 €Bexley, en Tienda 3", "59,95 €Tienda 1"]);
   expect(lista.getByRole("button", { name: /Tienda 2/ })).toHaveAttribute("aria-pressed", "true");
   const dibujado = () => [...document.querySelectorAll("img.recortada.absolute")].map((i) => i.getAttribute("src"));
-  expect(dibujado()).toEqual(["/api/fotos/52/recorte?v=2&lado=640"]);
+  expect(dibujado()).toEqual(["/api/fotos/52/recorte?v=3&lado=640"]);
   await userEvent.click(lista.getByRole("button", { name: /Tienda 3/ }));
-  expect(dibujado()).toEqual(["/api/fotos/53/recorte?v=2&lado=640"]);
+  expect(dibujado()).toEqual(["/api/fotos/53/recorte?v=3&lado=640"]);
   expect(screen.getByRole("link", { name: "Ver en Tienda 3" })).toHaveAttribute("href", "https://tienda3.com/x");
   await userEvent.click(lista.getByRole("button", { name: /Tienda 1/ }));
-  expect(dibujado()).toEqual(["/api/fotos/52/recorte?v=2&lado=640"]);   // la 1 lleva modelo: en los outfits va otra, y se dice
+  expect(dibujado()).toEqual(["/api/fotos/52/recorte?v=3&lado=640"]);   // la 1 lleva modelo: en los outfits va otra, y se dice
   expect(screen.getByText(/Con el de Tienda 2: la foto del que miras lleva modelo/)).toBeVisible();
   expect(screen.getByText(/Precios vistos el 30 dic 2026/)).toBeVisible();
 });
@@ -178,6 +178,6 @@ test("si todas llevan modelo, en los outfits va la hecha con IA y se avisa", asy
   servidor({ "GET /api/prendas": ROPA, "GET /api/compras/huecos": falta(hueco(-1, { ideas: [idea(2, { sola: false, plano_id: 77 })] })) });
   abrir("/compras?ver=falta");
   expect(await screen.findByText(/hecha con IA a partir de la foto/)).toBeVisible();
-  expect(document.querySelector("img.recortada.absolute")).toHaveAttribute("src", "/api/fotos/77/recorte?v=2&lado=640");
+  expect(document.querySelector("img.recortada.absolute")).toHaveAttribute("src", "/api/fotos/77/recorte?v=3&lado=640");
   expect(within(screen.getByRole("list", { name: /Productos/ })).getByRole("img")).toHaveAttribute("src", expect.stringContaining("/api/fotos/52"));   // en la ficha, la de verdad
 });

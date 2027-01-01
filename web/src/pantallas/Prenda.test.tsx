@@ -34,5 +34,5 @@ test("si la foto es de IA lo dice la ficha, no la foto", async () => {
   servidor({ "GET /api/prendas/4": detalle(4, { nombre: "Vaquero", foto_id: 11, foto_procedencia: "ia", fotos: [{ id: 11, clase: "plano", procedencia: "ia" }] }) });
   abrir("/prenda/4");
   expect((await screen.findByText("Hecha con IA")).closest("dl")).not.toBeNull();
-  expect(screen.getByRole("img", { name: "Vaquero" })).toHaveAttribute("src", "/api/fotos/11/recorte?v=2&lado=1280");
+  expect(screen.getByRole("img", { name: "Vaquero" })).toHaveAttribute("src", "/api/fotos/11/recorte?v=3&lado=1280");
 });

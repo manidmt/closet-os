@@ -153,7 +153,7 @@ def recorte(foto: Foto, lado: Literal[640, 1280] = 640) -> Path:
         sola.save(destino, "WEBP", quality=85)
 
     with _UN_RECORTE:  # al abrir los outfits se piden todos a la vez, y cada uno ocupa un núcleo medio segundo
-        return _derivada(foto, f"recorte2-{lado}.webp", hacer)
+        return _derivada(foto, f"recorte3-{lado}.webp", hacer)
 
 
 def _caras(im: Image.Image) -> list[tuple[int, int, int, int]]:

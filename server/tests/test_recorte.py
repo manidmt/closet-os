@@ -99,3 +99,18 @@ def test_cada_tamano_se_guarda_aparte(con):
     foto("#bc071d").resize((1600, 2000)).save(b, "PNG")
     f = fotos.guardar(con, b.getvalue(), "plano", "tienda")
     assert Image.open(fotos.recorte(f, 1280)).height > 1.9 * Image.open(fotos.recorte(f)).height
+
+
+def test_blanca_sobre_blanco_no_se_queda_en_el_dibujo():
+    im = foto("#ececec", fondo=(255, 255, 255), sombra=False)             # algo más oscura que el fondo y del mismo color, como una sombra
+    ImageDraw.Draw(im).rectangle((230, 150, 260, 180), fill="#151515")
+    r = recortar_fondo(im)
+    assert abs(r.width - 200) < 10 and abs(r.height - 340) < 10
+    assert (np.asarray(r)[:, :, 3] > 128).mean() > 0.93
+
+
+def test_un_dibujo_grande_en_la_espalda_tampoco_se_lleva_la_camiseta():
+    im = foto("#ebebeb", fondo=(255, 255, 255), sombra=False)
+    ImageDraw.Draw(im).rectangle((130, 110, 270, 250), fill="#151515")
+    r = recortar_fondo(im)
+    assert abs(r.width - 200) < 10 and abs(r.height - 340) < 10

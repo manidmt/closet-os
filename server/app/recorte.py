@@ -9,6 +9,7 @@ _MAS_CLARO = 1.2    # una sombra es el mismo fondo, solo que más oscuro: lo má
 _MISMO_COLOR = 0.9   # con 1,2 ya se come suelas y ribetes claros
 _CONTRASTE = 25
 _RUIDO_LISO = 0.9   # las fotos de estudio no pasan de 0,75; una cama, un espejo o una pared con textura, de 1,1
+_SOMBRA_MAXIMA = 0.6  # si la «sombra» ocupa más que esto, es una prenda blanca sobre blanco y lo que destaca es su dibujo
 _HALO = 5           # el estudio suele tener más luz detrás del modelo
 
 
@@ -100,6 +101,8 @@ def recortar_fondo(im: Image.Image, lado: int = _LADO) -> Image.Image | None:
     if not todo.any() or todo.mean() > 0.9:
         return None
     prenda = _sin_sombras(todo, cerrar(claro | (color > minimo) | (lejos > _CONTRASTE)), luz, color, ruido)
+    if prenda.sum() < (1 - _SOMBRA_MAXIMA) * todo.sum():
+        prenda = todo
     prenda = _sin_halo(prenda, lejos)
     prenda = _sin_huecos(cv2.morphologyEx(np.pad(prenda, 12), cv2.MORPH_CLOSE, _elipse(21))[12:-12, 12:-12]) & todo  # los mordiscos del borde
     prenda = _grandes(cv2.morphologyEx(prenda, cv2.MORPH_OPEN, _elipse(5)))

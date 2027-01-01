@@ -10,7 +10,7 @@ test("la rejilla enseña la prenda entera, su tono y ninguna marca encima", asyn
   const balloon = await screen.findByRole("link", { name: /Balloon/ });
   expect(within(balloon).getByRole("img")).toHaveClass("object-contain");
   expect(within(balloon).queryByText(/IA/)).toBeNull();
-  expect(within(balloon).getByRole("img")).toHaveAttribute("src", "/api/fotos/5/recorte?v=2&lado=640");   // sin fondo: todas sobre el mismo
+  expect(within(balloon).getByRole("img")).toHaveAttribute("src", "/api/fotos/5/recorte?v=3&lado=640");   // sin fondo: todas sobre el mismo
   expect(balloon.querySelector("[style*='background']")).toHaveStyle({ background: "#463f33" });
 });
 
