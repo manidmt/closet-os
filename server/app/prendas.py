@@ -53,7 +53,7 @@ class Prenda:
     vieja_id: str | None = None
     usos: int = 0
     ultimo_uso: str | None = None
-    foto_procedencia: str | None = None  # «ia» obliga a marcarla
+    foto_procedencia: str | None = None  # «ia» se dice en la ficha, no encima de la foto
     foto_outfit_id: int | None = None  # la que se usa al combinar: en plano si la hay
 
 

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { SesionCaducada, urlFoto, type Prenda } from "../api";
+import { SesionCaducada, urlRecorte, type Prenda } from "../api";
 
 export const Tono = ({ hex, grande }: { hex: string | null; grande?: boolean }) =>
   <span className={`inline-block shrink-0 shadow-[inset_0_0_0_1px_#0002] ${grande ? "size-3" : "size-[9px]"}`} style={hex ? { background: hex } : { background: "linear-gradient(135deg,#fff 45%,#999 45% 55%,#fff 55%)" }} aria-hidden />;
@@ -11,19 +11,16 @@ function FotoAjena({ url, alt, className, alVer, si_no }: { url: string; alt: st
   return falla ? si_no : <img src={url} alt={alt} loading="lazy" referrerPolicy="no-referrer" onLoad={alVer} onError={() => setFalla(true)} className={className} />;
 }
 
-export function FotoPrenda({ p, ancho = 320, className = "", alVerAjena }: { p: Pick<Prenda, "foto_id" | "foto_procedencia" | "fotos_pendientes" | "nombre" | "tipo">; ancho?: 320 | 960; className?: string; alVerAjena?: () => void }) {
+export function FotoPrenda({ p, grande, className = "", alVerAjena }: { p: Pick<Prenda, "foto_id" | "fotos_pendientes" | "nombre" | "tipo">; grande?: boolean; className?: string; alVerAjena?: () => void }) {
   const ajena = p.fotos_pendientes[0]?.[0];
   const nada = <span className={`dato grid h-full min-h-14 w-full place-items-center border border-dashed border-[#b9bab8] p-1 text-center ${className}`}>Sin foto</span>;
   if (!p.foto_id) return ajena ? <FotoAjena key={ajena} url={ajena} alt={p.nombre ?? p.tipo ?? "Prenda"} alVer={alVerAjena} si_no={nada} className={`fundida max-h-full max-w-full object-contain ${className}`} /> : nada;
-  return <img src={urlFoto(p.foto_id, ancho)} alt={p.nombre ?? p.tipo ?? "Prenda"} loading="lazy" className={`max-h-full max-w-full object-contain ${p.foto_procedencia === "mia" ? "" : "fundida"} ${className}`} />;
+  return <img src={urlRecorte(p.foto_id, grande ? 1280 : 640)} alt={p.nombre ?? p.tipo ?? "Prenda"} loading="lazy" className={`recortada max-h-full max-w-full object-contain ${className}`} />;
 }
 
 export function Tarjeta({ p }: { p: Prenda }) {
   const contenido = <>
-    <span className="relative flex h-[138px] items-center justify-center lg:h-44">
-      <FotoPrenda p={p} />
-      {p.foto_procedencia === "ia" && <span className="absolute right-0 top-0 bg-tinta px-1.5 py-0.5 text-[11px] font-semibold text-white" title="Foto generada con IA">IA</span>}
-    </span>
+    <span className="flex h-[138px] items-center justify-center lg:h-44"><FotoPrenda p={p} /></span>
     <span className="mt-1.5 flex items-baseline gap-1.5 text-[13px] leading-tight"><Tono hex={p.tono_hex} /><span className="min-w-0 break-words">{p.nombre ?? p.referencia ?? "Sin nombre"}</span></span>
   </>;
   return p.estado === "borrador"

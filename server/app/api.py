@@ -163,8 +163,8 @@ def crear_rutas(ajustes: Ajustes) -> APIRouter:
         return FileResponse(ruta, media_type="image/webp", headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
     @r.get("/fotos/{fid}/recorte")
-    def recorte(ctx: Ctx, fid: int):
-        return FileResponse(fotos.recorte(fotos.obtener(ctx.con, fid)), media_type="image/webp", headers={"Cache-Control": "private, max-age=31536000, immutable"})
+    def recorte(ctx: Ctx, fid: int, lado: Literal["640", "1280"] = "640"):
+        return FileResponse(fotos.recorte(fotos.obtener(ctx.con, fid), int(lado)), media_type="image/webp", headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
     @r.get("/sugerencias")
     def ver_sugerencias(ctx: Ctx):

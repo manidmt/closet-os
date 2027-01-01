@@ -1,3 +1,5 @@
+import io
+
 import numpy as np
 import pytest
 from PIL import Image, ImageDraw, ImageFilter
@@ -56,3 +58,44 @@ def test_la_sombra_puede_coger_un_poco_del_color_de_la_prenda():
     ImageDraw.Draw(im).rectangle((78, 120, 99, 440), fill="#c5c3c3")      # el reflejo del cuero la vuelve algo cálida
     r = recortar_fondo(im)
     assert abs(r.width - 200) < 10 and abs(r.height - 340) < 10
+
+
+def test_un_fondo_que_no_es_liso_no_se_toca(con):
+    ruido = np.random.default_rng(1).integers(190, 215, (25, 20, 3), np.uint8)
+    im = Image.fromarray(ruido).resize((400, 500))                       # una cama, una pared con cosas
+    ImageDraw.Draw(im).rectangle((100, 80, 299, 419), fill="#bc071d")
+    assert recortar_fondo(im) is None
+
+
+def test_el_halo_claro_del_estudio_no_es_prenda():
+    im = foto("#514431", sombra=False)
+    halo = Image.new("L", im.size, 0)
+    ImageDraw.Draw(halo).ellipse((40, 60, 360, 200), fill=255)           # la luz de detrás del modelo
+    halo = halo.filter(ImageFilter.GaussianBlur(3))
+    con_halo = Image.composite(Image.new("RGB", im.size, (238, 238, 239)), im, halo)
+    ImageDraw.Draw(con_halo).rectangle((100, 80, 299, 419), fill="#514431")
+    r = recortar_fondo(con_halo)
+    assert abs(r.width - 200) < 14 and abs(r.height - 340) < 18
+
+
+def test_el_borde_de_punto_gris_no_sale_mordido():
+    im = foto("#8a8a8a", sombra=False)
+    d = ImageDraw.Draw(im)
+    for y in range(95, 400, 40):
+        d.rectangle((100, y, 110, y + 14), fill="#b4b4b4")               # los puntos del borde, del gris de una sombra
+    alfa = np.asarray(recortar_fondo(im))[:, :, 3]
+    assert (alfa[20:-20, 8] > 128).mean() > 0.97
+
+
+def test_grande_para_la_ficha_y_sin_inflar_las_pequenas():
+    im = foto("#bc071d").resize((1600, 2000))
+    normal, grande = recortar_fondo(im), recortar_fondo(im, 1280)
+    assert abs(grande.height / normal.height - 2) < 0.03 and abs(grande.width / grande.height - 200 / 340) < 0.03
+    assert recortar_fondo(foto("#bc071d"), 1280).height < 360
+
+
+def test_cada_tamano_se_guarda_aparte(con):
+    b = io.BytesIO()
+    foto("#bc071d").resize((1600, 2000)).save(b, "PNG")
+    f = fotos.guardar(con, b.getvalue(), "plano", "tienda")
+    assert Image.open(fotos.recorte(f, 1280)).height > 1.9 * Image.open(fotos.recorte(f)).height

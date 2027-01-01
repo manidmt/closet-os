@@ -46,11 +46,11 @@ test("con muchos días: lo más puesto, lo olvidado y tocar un día", async () =
   servidor({ "GET /api/resumen": resumen({ dias: 6, calendario: dias, mas_puestas: [{ prenda_id: 1, dias: 6 }], olvidadas: [{ prenda_id: 3, ultimo_uso: "2026-09-15" }], coste: [{ prenda_id: 3, precio: 180, usos: 12, por_uso: 15, de_antes: 11 }] }), "GET /api/prendas": PRENDAS });
   abrir("/resumen");
   expect(await screen.findByText("6 días")).toBeInTheDocument();
-  expect(screen.getByText("Desde el 15 de septiembre")).toBeInTheDocument();
+  expect(screen.getByText(/^Desde el 15 de septiembre/)).toBeInTheDocument();
   expect(screen.getByText("En Pueblo")).toBeInTheDocument();
   expect(screen.getByText("180,00 € en 12 usos, 11 de tu registro antiguo")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: /12 dic 2026/ }));
-  expect(screen.getByText("12 de diciembre")).toBeInTheDocument();
+  expect(screen.getByText(/^12 de diciembre/)).toBeInTheDocument();
 });
 
 test("un año pasado no habla de ahora", async () => {

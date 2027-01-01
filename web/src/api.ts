@@ -92,7 +92,7 @@ export async function pedir<T>(ruta: string, opciones: RequestInit & { json?: un
 
 export const urlFoto = (id: number, ancho: 320 | 960 = 320) => `/api/fotos/${id}?ancho=${ancho}`;
 
-export const urlRecorte = (id: number) => `/api/fotos/${id}/recorte`;
+export const urlRecorte = (id: number, lado: 640 | 1280 = 640) => `/api/fotos/${id}/recorte?v=2&lado=${lado}`;  // el navegador la guarda un año: `v` cambia con el recorte
 
 export function consulta(filtros: Record<string, string | undefined>): string {
   const q = new URLSearchParams(Object.entries(filtros).filter((par): par is [string, string] => !!par[1]));

@@ -107,7 +107,7 @@ function Compra({ id, mapa }: { id: number; mapa: Mapa }) {
     <div className="flex flex-col gap-5">
       <div className="grid gap-5 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-11">
         <div className="flex items-start gap-4 lg:w-[340px]">
-          <span className="flex h-[170px] w-[120px] shrink-0 items-center justify-center">{p.foto_id || p.fotos_pendientes.length ? <FotoPrenda p={p} ancho={960} /> : p.papel ? <Silueta p={p} className="h-full w-full" /> : <FotoPrenda p={p} />}</span>
+          <span className="flex h-[170px] w-[120px] shrink-0 items-center justify-center">{p.foto_id || p.fotos_pendientes.length ? <FotoPrenda p={p} grande /> : p.papel ? <Silueta p={p} className="h-full w-full" /> : <FotoPrenda p={p} />}</span>
           <div className="flex min-w-0 flex-col gap-1.5"><h2 className="break-words">{p.nombre ?? ([p.marca, p.referencia].filter(Boolean).join(" ") || "Prenda nueva")}</h2>
             {p.tono && <span className="flex items-center gap-2"><Tono hex={p.tono_hex} grande />{p.tono}</span>}
             <span className="dato">{[p.nombre && p.marca, p.precio != null && `${p.precio.toLocaleString("es-ES", { minimumFractionDigits: 2 })} €`].filter(Boolean).join(", ")}</span>

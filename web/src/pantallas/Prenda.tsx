@@ -20,7 +20,7 @@ function Ficha({ p }: { p: PrendaDetalle }) {
     ["Corte", p.corte, p.origenes.corte], ["Tejido", p.composicion ?? p.tejido, p.composicion ? p.origenes.composicion : p.origenes.tejido], ["Grosor", p.grosor, p.origenes.grosor],
     ["Estampado", p.estampado, p.origenes.estampado], ["Talla", p.talla, undefined], ["Casa", p.casa, undefined], ["Usos", usos, undefined],
     ["Formalidad", p.formalidad && FORMALIDAD[p.formalidad - 1], p.origenes.formalidad], ["Temporadas", p.temporadas.join(", "), undefined], ["Estilos", p.estilos.join(", "), undefined],
-    ["Precio", p.precio != null && `${p.precio.toLocaleString("es-ES", { minimumFractionDigits: 2 })} €`, undefined], ["Comprada", p.fecha_compra && diaCorto(p.fecha_compra), undefined], ["Notas", p.notas, undefined],
+    ["Precio", p.precio != null && `${p.precio.toLocaleString("es-ES", { minimumFractionDigits: 2 })} €`, undefined], ["Comprada", p.fecha_compra && diaCorto(p.fecha_compra), undefined], ["Notas", p.notas, undefined], ["Foto", p.foto_procedencia === "ia" && "Hecha con IA", undefined],
   ];
   return <dl className="grid grid-cols-[auto_1fr] gap-x-[18px] gap-y-2">{filas.filter(([, valor]) => valor).map(([nombre, valor, origen]) => (
     <div key={nombre} className="contents"><dt className="text-suave">{nombre}</dt><dd className="flex min-w-0 flex-wrap items-baseline gap-x-2">{valor}{origen && ORIGEN[origen as keyof typeof ORIGEN] && <span className="text-xs text-suave">{ORIGEN[origen as keyof typeof ORIGEN]}</span>}</dd></div>))}</dl>;
@@ -38,7 +38,7 @@ export function Prenda() {
       <Aviso error={error ?? estado.error} />
       {!p ? !error && <Cargando /> : (
         <div className="grid gap-6 lg:grid-cols-[300px_1fr] lg:gap-11">
-          <div className="relative flex h-[360px] justify-center bg-fondo lg:sticky lg:top-8"><FotoPrenda p={p} ancho={960} />{p.foto_procedencia === "ia" && <span className="absolute right-0 top-0 bg-tinta px-2 py-1 text-xs font-semibold text-white">Hecha con IA</span>}</div>
+          <div className="flex h-[360px] items-center justify-center bg-fondo lg:sticky lg:top-8"><FotoPrenda p={p} grande /></div>
           {editando ? <EditorPrenda key={p.id} prenda={p} cerrar={() => setEditando(false)} /> : (
             <div className="flex max-w-xl flex-col gap-[18px]">
               <div><h1>{p.nombre ?? "Sin nombre"}</h1><p className="dato mt-1.5">{[p.marca, [p.referencia, p.codigo_color].filter(Boolean).join("/")].filter(Boolean).join(" ")}{p.enlace && <> · <a className="underline" href={p.enlace} target="_blank" rel="noreferrer">Ver en la tienda</a></>}</p></div>

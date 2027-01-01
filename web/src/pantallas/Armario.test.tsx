@@ -3,15 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { abrir, detalle, prenda, respuesta, servidor } from "../prueba/util";
 
-test("la rejilla enseña la prenda entera, su tono y la marca de IA", async () => {
+test("la rejilla enseña la prenda entera, su tono y ninguna marca encima", async () => {
   const lista = [prenda(1, { nombre: "Balloon", foto_id: 5, foto_procedencia: "ia", tono_hex: "#463f33" }), prenda(2, { nombre: "Polo", foto_id: 6, foto_procedencia: "tienda" })];
   servidor({ "GET /api/prendas": (_: unknown, u: URL) => (u.searchParams.has("estado") ? [] : lista) });
   abrir("/armario");
   const balloon = await screen.findByRole("link", { name: /Balloon/ });
   expect(within(balloon).getByRole("img")).toHaveClass("object-contain");
-  expect(within(balloon).getByText("IA")).toBeVisible();
+  expect(within(balloon).queryByText(/IA/)).toBeNull();
+  expect(within(balloon).getByRole("img")).toHaveAttribute("src", "/api/fotos/5/recorte?v=2&lado=640");   // sin fondo: todas sobre el mismo
   expect(balloon.querySelector("[style*='background']")).toHaveStyle({ background: "#463f33" });
-  expect(within(screen.getByRole("link", { name: /Polo/ })).queryByText("IA")).toBeNull();
 });
 
 test("los filtros piden al servidor y quedan en la dirección", async () => {

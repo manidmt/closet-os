@@ -143,17 +143,17 @@ def miniatura(foto: Foto, ancho: Literal[320, 960]) -> Path:
     return _derivada(foto, f"{ancho}.webp", hacer)
 
 
-def recorte(foto: Foto) -> Path:
-    """La prenda sin fondo, o la foto tal cual si no se puede quitar."""
+def recorte(foto: Foto, lado: Literal[640, 1280] = 640) -> Path:
+    """La prenda sin fondo, o la foto tal cual si no se puede quitar. Si cambia el recorte, sube el número aquí y en `urlRecorte`."""
     def hacer(im: Image.Image, destino: Path) -> None:
-        sola = recortar_fondo(im)
+        sola = recortar_fondo(im, lado)
         if sola is None:
             sola = im
-            sola.thumbnail((640, 640))
+            sola.thumbnail((lado, lado))
         sola.save(destino, "WEBP", quality=85)
 
     with _UN_RECORTE:  # al abrir los outfits se piden todos a la vez, y cada uno ocupa un núcleo medio segundo
-        return _derivada(foto, "recorte1.webp", hacer)
+        return _derivada(foto, f"recorte2-{lado}.webp", hacer)
 
 
 def _caras(im: Image.Image) -> list[tuple[int, int, int, int]]:

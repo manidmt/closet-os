@@ -39,7 +39,7 @@ export function Borrador({ id, alGuardar }: { id: number; alGuardar: () => void 
   return (
     <div className="grid gap-6 lg:grid-cols-2 lg:gap-11">
       <div className="flex items-start gap-4">
-        <span className="flex h-[200px] w-[140px] shrink-0 items-center justify-center"><FotoPrenda p={p} ancho={960} alVerAjena={() => setSeVe(true)} /></span>
+        <span className="flex h-[200px] w-[140px] shrink-0 items-center justify-center"><FotoPrenda p={p} grande alVerAjena={() => setSeVe(true)} /></span>
         <div className="flex min-w-0 flex-col gap-2">
           <h2>{p.nombre ?? [p.marca, p.referencia].filter(Boolean).join(" ") ?? "Prenda nueva"}</h2>
           {p.tono && <span className="flex items-center gap-2"><Tono hex={p.tono_hex} grande />{p.tono}{p.tono_hex === null && <span className="text-xs text-suave">sin medir</span>}</span>}

@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { pedir, urlFoto, type Foto, type PrendaDetalle, type Trabajo } from "../api";
+import { pedir, urlRecorte, type Foto, type PrendaDetalle, type Trabajo } from "../api";
 import { useRefrescar } from "../datos";
 import { Aviso } from "./piezas";
 
@@ -29,7 +29,7 @@ export function CompararFotos({ prenda }: { prenda: PrendaDetalle }) {
       <h2>{deIA ? "Compara antes de elegir" : "Fotos"}</h2>
       <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-3">{fotos.map((f) => (
         <button key={f.id} className="opcion" aria-pressed={f.id === elegida} onClick={() => setVista(f.id)}>
-          <img src={urlFoto(f.id)} alt="" className={`mx-auto mb-1.5 h-[190px] object-contain ${f.procedencia === "mia" ? "" : "fundida"}`} />{DE[f.procedencia]}<br /><span className="text-xs text-suave">{pie(f)}</span>
+          <img src={urlRecorte(f.id)} alt="" loading="lazy" className="recortada mx-auto mb-1.5 h-[190px] object-contain" />{DE[f.procedencia]}<br /><span className="text-xs text-suave">{pie(f)}</span>
         </button>))}</div>
       {vista && vista !== prenda.foto_id && <button className="boton" disabled={usar.isPending} onClick={() => usar.mutate(vista)}>Usar esta en el armario</button>}
       {haciendose ? <p className="dato" role="status">{trabajo?.error ? `No ha salido: ${trabajo.error}` : "Haciendo la foto, tarda cerca de un minuto. Puedes salir de aquí."}</p>
